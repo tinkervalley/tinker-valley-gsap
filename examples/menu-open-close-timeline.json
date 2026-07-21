@@ -1,0 +1,95 @@
+{
+  "enabled": true,
+  "respectReducedMotion": true,
+  "preventFouc": false,
+  "foucSelector": "",
+  "condition": "all",
+  "trigger": {
+    "type": "click",
+    "selector": "[data-menu-open]",
+    "separate": true,
+    "reverseOnLeave": false,
+    "reverseSelector": "[data-menu-close=\"{trigger.menuOpen}\"]",
+    "clickOutsideReverse": false,
+    "clickToggleReverse": false,
+    "continueLink": false,
+    "hoverFallback": "none",
+    "eventOptions": []
+  },
+  "timeline": {
+    "paused": false,
+    "delay": 0,
+    "repeat": 0,
+    "repeatDelay": 0,
+    "yoyo": false,
+    "defaults": []
+  },
+  "scrollTrigger": {
+    "start": "top 80%",
+    "end": "bottom 20%",
+    "toggleActions": "play none none reverse",
+    "scrub": false,
+    "pin": false,
+    "markers": false
+  },
+  "steps": [
+    {
+      "name": "Open menu panel",
+      "condition": "all",
+      "method": "to",
+      "position": 0,
+      "targets": [
+        {
+          "scope": "document",
+          "selector": "[data-menu=\"{trigger.menuOpen}\"]"
+        }
+      ],
+      "fromVars": {},
+      "toVars": {
+        "right": 0,
+        "duration": 1,
+        "ease": "expo.out",
+        "easeReverse": "expo.out"
+      },
+      "splitText": {
+        "enabled": false,
+        "type": "words,chars",
+        "target": "chars",
+        "autoSplit": false,
+        "mask": ""
+      },
+      "collapsed": false
+    },
+    {
+      "name": "Reveal menu link lines",
+      "condition": "all",
+      "method": "from",
+      "position": 0.35,
+      "targets": [
+        {
+          "scope": "document",
+          "selector": "[data-menu=\"{trigger.menuOpen}\"] #menu-link-block"
+        }
+      ],
+      "fromVars": {},
+      "toVars": {
+        "yPercent": 100,
+        "autoAlpha": 0,
+        "duration": 0.9,
+        "stagger": {
+          "each": 0.06
+        },
+        "ease": "expo.out",
+        "easeReverse": "expo.out"
+      },
+      "splitText": {
+        "enabled": true,
+        "type": "lines",
+        "target": "lines",
+        "autoSplit": false,
+        "mask": "lines"
+      },
+      "collapsed": false
+    }
+  ]
+}

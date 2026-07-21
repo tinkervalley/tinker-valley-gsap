@@ -1,0 +1,94 @@
+# Tinker Valley GSAP Animator
+
+Current version: 0.7.2
+
+A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.
+
+## Features
+
+- `.to()`, `.from()`, `.fromTo()`, and `.set()` timeline steps
+- `easeReverse`, duration, delay, repeat, yoyo, stagger, labels, and GSAP timeline positions
+- Page-load, hover, click, double-click, focus, custom-event, manual, and ScrollTrigger timelines
+- Independent timelines for repeated triggers (“Handle triggers separately”)
+- Flexible selector arrays with document, trigger, event-target, child, parent, closest, and sibling scopes
+- ScrollTrigger start/end, toggle actions, scrub, pin, and markers
+- SplitText characters, words, lines, masks, and responsive auto-splitting
+- Bricks nestable **TV GSAP Anchor** element
+- JSON import/export and reduced-motion preference handling
+- Automatic initialization for AJAX and query-loop content
+- `[tv_gsap_anchor]` shortcode and public JavaScript control API
+
+## Installation
+
+1. Zip this directory or use the included release ZIP.
+2. In WordPress, go to **Plugins → Add New → Upload Plugin**.
+3. Activate **Tinker Valley GSAP Animator**.
+4. Open **GSAP Timelines → Add Timeline**.
+5. Configure the trigger, add one or more tweens, then publish the timeline.
+
+Only published timelines load on the frontend. GSAP, ScrollTrigger, and SplitText 3.15.0 are bundled, so the frontend does not depend on a third-party CDN.
+
+## Flexible selector format
+
+Add one target per line in a tween:
+
+```text
+trigger | &
+children | .card__icon
+closest | .card
+document | .site-decoration
+siblings | .card | exclude: .is-disabled
+```
+
+Available scopes:
+
+- `document`: matches from the document root
+- `trigger`: the bound trigger itself (`&`) or descendants
+- `eventTarget`: the event target itself (`&`) or descendants
+- `children`: any matching descendant of the bound trigger
+- `directChildren`: matching immediate children
+- `parent`: the trigger's parent when it matches
+- `closest`: closest matching ancestor, including the trigger
+- `siblings`: matching siblings other than the trigger
+
+When **Handle triggers separately** is enabled, every matching trigger receives its own timeline and local selector context.
+
+## Tween properties
+
+Properties use one `name: value` per line. Numbers, booleans, JSON arrays, and JSON objects are converted automatically.
+
+```text
+x: 80
+autoAlpha: 0
+duration: 0.8
+ease: power3.out
+easeReverse: power2.in
+stagger: {"each":0.06,"from":"center"}
+```
+
+## Manual API
+
+Use the timeline's WordPress title or numeric post ID:
+
+```js
+TVGSAP.play('Menu animation');
+TVGSAP.reverse('Menu animation');
+TVGSAP.restart('Menu animation');
+
+const first = TVGSAP.get('Menu animation');
+const allIndependentInstances = TVGSAP.getAll('Card hover');
+```
+
+The document emits `tv-gsap:ready` after timeline registration.
+
+## Shortcode
+
+```text
+[tv_gsap_anchor name="hero" tag="section" class="hero-animation"]Content[/tv_gsap_anchor]
+```
+
+This renders a `data-tv-gsap="hero"` attribute that can be selected with `[data-tv-gsap="hero"]`.
+
+## Accessibility
+
+SplitText uses GSAP's automatic ARIA handling. For motion-sensitive experiences, create a reduced-motion alternative in CSS or conditionally disable the timeline before publishing. A visual breakpoint/condition editor is planned for a later release.

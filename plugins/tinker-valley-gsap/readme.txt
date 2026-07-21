@@ -1,0 +1,97 @@
+=== Tinker Valley GSAP Animator ===
+Contributors: tinkervalley
+Tags: gsap, animation, bricks, scrolltrigger, splittext
+Requires at least: 6.2
+Tested up to: 6.8
+Requires PHP: 7.4
+Stable tag: 0.7.2
+License: GPLv2 or later
+
+Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollTrigger and SplitText.
+
+== Installation ==
+
+Upload and activate the plugin, then create and publish timelines under GSAP Timelines in wp-admin.
+
+== Changelog ==
+
+= 0.7.2 =
+* Automatically include the selected SplitText animation target and mask in the split type.
+* Keep SplitText Type, Animate, and Mask controls synchronized in the editor.
+
+= 0.7.1 =
+* Add Restart on every click for repeatable independent open and close timelines.
+* Make restart and second-click reversal mutually exclusive in the editor.
+
+= 0.7.0 =
+* Change Click triggers to play-only by default instead of reversing on a second click.
+* Add a Second click reverses option for Click and hover click/tap fallback triggers.
+
+= 0.6.3 =
+* Build page-load timelines completely before playback to prevent zero-delay flicker.
+
+= 0.6.2 =
+* Reorganize trigger checkboxes into compact Trigger options and Playback safeguards groups.
+* Restore Reverse on leave for all Hover triggers.
+* Support pointer-leave reversal for Click triggers when enabled.
+
+= 0.6.1 =
+* Make click-outside reversal use the resolved animation targets as its boundary.
+* Exempt the activation trigger click when it sits outside the animated target.
+
+= 0.6.0 =
+* Show reverse controls only for click-capable triggers.
+* Add a reverse selector that reverses a timeline when matching elements are clicked.
+* Add click-outside-to-reverse behavior for Click and mobile/touch fallback triggers.
+
+= 0.5.0 =
+* Add an early JavaScript-only visibility guard to prevent animation FOUC.
+* Add an optional FOUC selector with trigger-selector fallback.
+
+= 0.4.4 =
+* Add the timeline delay setting to the visual editor.
+
+= 0.4.3 =
+* Add a Larger than mobile landscape condition for viewports 768px and wider.
+
+= 0.4.2 =
+* Show the hover fallback control only when Hover is the selected trigger.
+
+= 0.4.1 =
+* Add hover-to-click/tap fallback options for mobile, tablet, and touch devices.
+* Support play-before-navigation when a hover trigger uses its click fallback.
+
+= 0.4.0 =
+* Automatically initialize hover, click, and ScrollTrigger timelines for dynamically loaded query-loop content.
+* Add an option to play click animations before continuing to a link destination.
+* Add the public TVGSAP.scan() method and tv-gsap:rescanned event.
+
+= 0.3.0 =
+* Add Bricks default screen-size conditions to timelines and individual animations.
+* Rebuild and clean up responsive animations automatically when breakpoints change.
+
+= 0.2.1 =
+* Add persistent collapse and expand controls to animations.
+* Add a complete JSON export for all timelines and folder assignments.
+
+= 0.2.0 =
+* Rename tweens to animations throughout the editor.
+* Add custom animation names, duplication, and reordering controls.
+* Add hierarchical folders for organizing timelines.
+
+= 0.1.4 =
+* Add dynamic selectors using trigger dataset or attribute values.
+* Add detailed scope and selector help to the timeline editor.
+
+= 0.1.3 =
+* Add visual ease and reverse-ease selectors to every tween.
+
+= 0.1.2 =
+* Support Bricksforge-style quoted string values in tween properties.
+
+= 0.1.1 =
+* Fix timeline tween settings not reappearing after save.
+* Recover timelines saved by version 0.1.0.
+
+= 0.1.0 =
+* Initial developer preview.

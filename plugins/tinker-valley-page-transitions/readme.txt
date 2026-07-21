@@ -1,0 +1,39 @@
+=== Tinker Valley Page Transitions ===
+Contributors: tinkervalley
+Requires at least: 6.2
+Requires PHP: 7.4
+Stable tag: 0.3.0
+
+GSAP page exit and entry animations for Tinker Valley GSAP Animator.
+
+== Changelog ==
+= 0.3.0 =
+* Add optional native cross-document shared-element transitions.
+* Support directly assigned, matching view-transition-name CSS properties.
+* Add configurable native duration and easing with GSAP fallback.
+
+= 0.2.3 =
+* Lock Safari browser theme color during overlay transitions and restore the destination theme color afterward.
+
+= 0.2.2 =
+* Add a Larger than mobile landscape condition for viewports 768px and wider.
+
+= 0.2.1 =
+* Fix deleted exit and entry animations being restored or duplicated from defaults.
+
+= 0.2.0 =
+* Add a detailed targeting and transition guide to the editor.
+* Add an early destination-page cover to eliminate flashes between overlays.
+
+= 0.1.3 =
+* Fix reliable saving of overlay exclusion checkboxes.
+* Exclude all transition overlay nodes and their descendants from animation targets.
+
+= 0.1.2 =
+* Revert exit animations and remove overlays when a page is restored through browser back/forward navigation.
+
+= 0.1.1 =
+* Add an animation checkbox to exclude the transition overlay from resolved targets.
+
+= 0.1.0 =
+* Initial developer preview.
