@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.0
+ * Version: 0.8.1
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.0' );
+define( 'TV_GSAP_VERSION', '0.8.1' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -33,6 +33,14 @@ final class TV_GSAP_Animator {
 		add_action( 'wp_head', array( $this, 'fouc_guard' ), 1 );
 		add_shortcode( 'tv_gsap_anchor', array( $this, 'anchor_shortcode' ) );
 		add_action( 'init', array( $this, 'register_bricks_element' ), 20 );
+		add_filter( 'manage_edit-' . self::POST_TYPE . '_columns', array( $this, 'timeline_columns' ) );
+		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', array( $this, 'timeline_column_content' ), 10, 2 );
+		add_action( 'manage_posts_extra_tablenav', array( $this, 'render_label_filters' ) );
+		add_action( 'pre_get_posts', array( $this, 'filter_timelines_by_label' ) );
+		add_action( 'tv_gsap_folder_add_form_fields', array( $this, 'render_add_label_color' ) );
+		add_action( 'tv_gsap_folder_edit_form_fields', array( $this, 'render_edit_label_color' ) );
+		add_action( 'created_tv_gsap_folder', array( $this, 'save_label_color' ) );
+		add_action( 'edited_tv_gsap_folder', array( $this, 'save_label_color' ) );
 	}
 
 	public function register_post_type() {
@@ -62,19 +70,136 @@ final class TV_GSAP_Animator {
 			self::POST_TYPE,
 			array(
 				'labels' => array(
-					'name'          => __( 'Timeline Folders', 'tv-gsap' ),
-					'singular_name' => __( 'Timeline Folder', 'tv-gsap' ),
-					'add_new_item'  => __( 'Add New Folder', 'tv-gsap' ),
-					'edit_item'     => __( 'Edit Folder', 'tv-gsap' ),
+					'name'                       => __( 'Timeline Labels', 'tv-gsap' ),
+					'singular_name'              => __( 'Timeline Label', 'tv-gsap' ),
+					'menu_name'                  => __( 'Labels', 'tv-gsap' ),
+					'all_items'                  => __( 'All Labels', 'tv-gsap' ),
+					'edit_item'                  => __( 'Edit Label', 'tv-gsap' ),
+					'update_item'                => __( 'Update Label', 'tv-gsap' ),
+					'add_new_item'               => __( 'Add New Label', 'tv-gsap' ),
+					'new_item_name'              => __( 'New Label Name', 'tv-gsap' ),
+					'search_items'               => __( 'Search Labels', 'tv-gsap' ),
+					'popular_items'              => __( 'Popular Labels', 'tv-gsap' ),
+					'separate_items_with_commas' => __( 'Separate labels with commas', 'tv-gsap' ),
+					'add_or_remove_items'        => __( 'Add or remove labels', 'tv-gsap' ),
+					'choose_from_most_used'      => __( 'Choose from the most used labels', 'tv-gsap' ),
 				),
 				'public'            => false,
 				'show_ui'           => true,
-				'show_admin_column' => true,
+				'show_admin_column' => false,
 				'show_in_rest'      => false,
-				'hierarchical'      => true,
+				'hierarchical'      => false,
 				'rewrite'           => false,
 			)
 		);
+	}
+
+	public function timeline_columns( $columns ) {
+		$updated = array();
+		foreach ( $columns as $key => $label ) {
+			$updated[ $key ] = $label;
+			if ( 'title' === $key ) {
+				$updated['tv_gsap_labels'] = __( 'Labels', 'tv-gsap' );
+			}
+		}
+		return $updated;
+	}
+
+	public function timeline_column_content( $column, $post_id ) {
+		if ( 'tv_gsap_labels' !== $column ) return;
+		$terms = wp_get_post_terms( $post_id, 'tv_gsap_folder' );
+		if ( is_wp_error( $terms ) || ! $terms ) {
+			echo '<span class="tv-no-label">' . esc_html__( 'Unlabelled', 'tv-gsap' ) . '</span>';
+			return;
+		}
+		foreach ( $terms as $term ) {
+			$color = $this->label_color( $term->term_id );
+			$url   = add_query_arg(
+				array( 'post_type' => self::POST_TYPE, 'tv_gsap_label' => $term->term_id ),
+				admin_url( 'edit.php' )
+			);
+			echo '<a class="tv-label-pill" style="--tv-label-color:' . esc_attr( $color ) . ';--tv-label-text:' . esc_attr( $this->label_text_color( $color ) ) . '" href="' . esc_url( $url ) . '">' . esc_html( $term->name ) . '</a> ';
+		}
+	}
+
+	public function render_label_filters( $which ) {
+		$screen = get_current_screen();
+		if ( 'top' !== $which || ! $screen || self::POST_TYPE !== $screen->post_type ) return;
+		$terms = get_terms( array( 'taxonomy' => 'tv_gsap_folder', 'hide_empty' => false, 'orderby' => 'name' ) );
+		if ( is_wp_error( $terms ) || ! $terms ) return;
+		$current  = isset( $_GET['tv_gsap_label'] ) ? absint( $_GET['tv_gsap_label'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$base_url = add_query_arg( 'post_type', self::POST_TYPE, admin_url( 'edit.php' ) );
+		echo '<div class="tv-label-filters" aria-label="' . esc_attr__( 'Filter timelines by label', 'tv-gsap' ) . '">';
+		echo '<a class="tv-label-pill tv-label-all' . ( 0 === $current ? ' is-selected' : '' ) . '" href="' . esc_url( $base_url ) . '">' . esc_html__( 'All', 'tv-gsap' ) . '</a>';
+		foreach ( $terms as $term ) {
+			$color = $this->label_color( $term->term_id );
+			$url   = add_query_arg( 'tv_gsap_label', $term->term_id, $base_url );
+			echo '<a class="tv-label-pill' . ( $current === (int) $term->term_id ? ' is-selected' : '' ) . '" style="--tv-label-color:' . esc_attr( $color ) . ';--tv-label-text:' . esc_attr( $this->label_text_color( $color ) ) . '" href="' . esc_url( $url ) . '">' . esc_html( $term->name ) . '<span class="tv-label-count">' . esc_html( (string) $term->count ) . '</span></a>';
+		}
+		echo '</div>';
+	}
+
+	public function filter_timelines_by_label( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || self::POST_TYPE !== $query->get( 'post_type' ) ) return;
+		$term_id = isset( $_GET['tv_gsap_label'] ) ? absint( $_GET['tv_gsap_label'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! $term_id ) return;
+		$query->set(
+			'tax_query',
+			array(
+				array(
+					'taxonomy' => 'tv_gsap_folder',
+					'field'    => 'term_id',
+					'terms'    => $term_id,
+				),
+			)
+		);
+	}
+
+	public function render_add_label_color() {
+		?>
+		<div class="form-field term-tv-gsap-color-wrap">
+			<label for="tv-gsap-label-color"><?php esc_html_e( 'Pill color', 'tv-gsap' ); ?></label>
+			<input type="color" id="tv-gsap-label-color" name="tv_gsap_label_color" value="#6d4aff">
+			<p><?php esc_html_e( 'Used for this label on timeline screens.', 'tv-gsap' ); ?></p>
+		</div>
+		<?php
+	}
+
+	public function render_edit_label_color( $term ) {
+		$color = $this->label_color( $term->term_id );
+		?>
+		<tr class="form-field term-tv-gsap-color-wrap">
+			<th scope="row"><label for="tv-gsap-label-color"><?php esc_html_e( 'Pill color', 'tv-gsap' ); ?></label></th>
+			<td><input type="color" id="tv-gsap-label-color" name="tv_gsap_label_color" value="<?php echo esc_attr( $color ); ?>"><p class="description"><?php esc_html_e( 'Used for this label on timeline screens.', 'tv-gsap' ); ?></p></td>
+		</tr>
+		<?php
+	}
+
+	public function save_label_color( $term_id ) {
+		if ( ! current_user_can( 'manage_categories' ) ) return;
+		if ( isset( $_POST['tv_gsap_label_color'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$color = sanitize_hex_color( wp_unslash( $_POST['tv_gsap_label_color'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $color ) update_term_meta( $term_id, 'tv_gsap_color', $color );
+			return;
+		}
+		if ( ! get_term_meta( $term_id, 'tv_gsap_color', true ) ) {
+			update_term_meta( $term_id, 'tv_gsap_color', $this->label_color( $term_id ) );
+		}
+	}
+
+	private function label_color( $term_id ) {
+		$stored = sanitize_hex_color( get_term_meta( $term_id, 'tv_gsap_color', true ) );
+		if ( $stored ) return $stored;
+		$palette = array( '#6d4aff', '#147d64', '#b54708', '#b4235d', '#175cd3', '#7a5af8', '#027a9b', '#a15c00', '#344054', '#c4320a' );
+		return $palette[ absint( $term_id ) % count( $palette ) ];
+	}
+
+	private function label_text_color( $hex ) {
+		$hex = ltrim( $hex, '#' );
+		$r = hexdec( substr( $hex, 0, 2 ) );
+		$g = hexdec( substr( $hex, 2, 2 ) );
+		$b = hexdec( substr( $hex, 4, 2 ) );
+		return ( ( $r * 299 + $g * 587 + $b * 114 ) / 1000 ) > 160 ? '#172033' : '#ffffff';
 	}
 
 	public function add_meta_box() {
@@ -177,7 +302,7 @@ final class TV_GSAP_Animator {
 	public function render_export_page() {
 		?>
 		<div class="wrap"><h1><?php esc_html_e( 'Export GSAP Timelines', 'tv-gsap' ); ?></h1>
-			<p><?php esc_html_e( 'Download every timeline, its publication status, folder assignments, and complete animation configuration in one JSON file.', 'tv-gsap' ); ?></p>
+			<p><?php esc_html_e( 'Download every timeline, its publication status, label assignments, and complete animation configuration in one JSON file.', 'tv-gsap' ); ?></p>
 			<p><a class="button button-primary" href="<?php echo esc_url( $this->export_all_url() ); ?>"><?php esc_html_e( 'Export all timelines', 'tv-gsap' ); ?></a></p>
 		</div>
 		<?php

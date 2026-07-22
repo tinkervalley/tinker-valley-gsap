@@ -4,7 +4,7 @@ Tags: gsap, animation, bricks, scrolltrigger, splittext
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPLv2 or later
 
 Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollTrigger and SplitText.
@@ -14,6 +14,12 @@ Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollT
 Upload and activate the plugin, then create and publish timelines under GSAP Timelines in wp-admin.
 
 == Changelog ==
+
+= 0.8.1 =
+* Replace the folder-oriented workflow with colored timeline labels while preserving the existing taxonomy and assignments.
+* Add tag-style label creation and assignment on the timeline edit screen.
+* Show colored label pills beside timeline titles and add pill filters above the timeline list.
+* Add editable label colors with automatic colors for labels created inline.
 
 = 0.8.0 =
 * Add a top-level Import screen that creates and opens a draft timeline directly from JSON.
