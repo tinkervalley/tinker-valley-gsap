@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.4
+ * Version: 0.1.5
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.4' );
+define( 'TVNTA_VERSION', '0.1.5' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -48,6 +48,7 @@ final class TV_Native_Transitions_API {
 	private function defaults() {
 		return array(
 			'enabled'   => true,
+			'priority'  => 0,
 			'condition' => 'all',
 			'links'     => array(
 				'selector'    => 'a[href]',
@@ -105,6 +106,7 @@ final class TV_Native_Transitions_API {
 
 			<div class="tvnta-grid tvnta-settings">
 				<label class="check"><input type="checkbox" data-path="enabled"> Enable this transition</label>
+				<label><span>Priority</span><input type="number" step="any" data-path="priority"><small>Higher numbers win when more than one transition matches a link.</small></label>
 				<label><span>Link selector</span><input data-path="links.selector"><small>Examples: <code>a[href]</code>, <code>.project-card a</code>, <code>[data-transition]</code></small></label>
 				<label><span>Exclude selectors</span><input data-path="links.exclude"></label>
 				<label><span>Destination URL contains</span><input data-path="links.destination" placeholder="Optional: /projects/"></label>
@@ -129,6 +131,7 @@ final class TV_Native_Transitions_API {
 			<details class="tvnta-guide" open><summary>Native transition guide and selector examples</summary><div>
 				<h3>Which element does the user click?</h3>
 				<p><strong>Link selector</strong> decides which links activate this transition. It may target the anchor directly, such as <code>.project-card a</code>, or an attribute such as <code>[data-transition="project"]</code>. The shared element does not have to be the clicked element.</p>
+				<p>If several published transitions match the same link, the transition with the highest <strong>Priority</strong> runs. For example, use priority <code>0</code> for a general <code>a[href]</code> transition and priority <code>10</code> for <code>#finish-lab-cta</code>.</p>
 				<h3>Shared-element selectors</h3>
 				<p>A selector is applied on both pages. The name connects its old and new snapshots:</p>
 				<table><thead><tr><th>Selector</th><th>Name</th><th>Result</th></tr></thead><tbody>

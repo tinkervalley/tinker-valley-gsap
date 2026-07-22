@@ -1,10 +1,12 @@
 # Tinker Valley Transitions API
 
-Current version: 0.1.4
+Current version: 0.1.5
 
 A native cross-document View Transitions companion for Tinker Valley's WordPress animation tools. It appears under **GSAP Timelines → Transitions API** and does not require GSAP on the frontend.
 
 The plugin uses `@view-transition { navigation: auto; }`, early document classes, `pageswap`, and `pagereveal`. It never prevents a normal link click. Browsers without cross-document View Transitions simply navigate without animation.
+
+When multiple published transitions match one link, the highest numeric priority wins. Use a low priority for general links and a higher priority for specific CTA, card, or destination transitions.
 
 Outgoing and incoming snapshots have independent mix-blend-mode controls. Choose **normal** to disable Safari's default snapshot blending, or retain **Browser default** for the browser-managed crossfade appearance.
 

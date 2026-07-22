@@ -2,7 +2,7 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.1.4
+Stable tag: 0.1.5
 
 Native cross-document View Transitions for WordPress and Bricks.
 
@@ -13,6 +13,10 @@ Create browser-native page transitions under GSAP Timelines > Transitions API. M
 Supported browsers animate eligible same-origin navigation. Unsupported browsers and ineligible navigation continue normally without animation.
 
 == Changelog ==
+
+= 0.1.5 =
+* Add a priority field to every native transition.
+* Select the highest-priority transition when several published posts match the same link.
 
 = 0.1.4 =
 * Allow any valid numeric value in opacity, movement, scale, blur, duration, and delay fields.

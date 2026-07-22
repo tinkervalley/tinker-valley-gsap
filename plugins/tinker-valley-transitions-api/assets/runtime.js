@@ -42,7 +42,10 @@
   }
 
   function choose(link) {
-    return configs.find((config) => config.enabled !== false && conditionMatches(config.condition) && eligible(link, config));
+    return configs
+      .map((config, index) => ({config, index}))
+      .filter(({config}) => config.enabled !== false && conditionMatches(config.condition) && eligible(link, config))
+      .sort((a, b) => (Number(b.config.priority) || 0) - (Number(a.config.priority) || 0) || a.index - b.index)[0]?.config || null;
   }
 
   function saveSelection(config, url) {
