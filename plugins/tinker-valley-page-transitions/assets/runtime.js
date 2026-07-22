@@ -31,7 +31,7 @@
     document.querySelectorAll('meta[data-tvpt-theme-lock]').forEach((meta) => meta.remove());
   };
   const clearEntryGuard = () => {
-    document.documentElement.classList.remove('tvpt-entering', 'tvpt-has-cover');
+    document.documentElement.classList.remove('tvpt-entering', 'tvpt-has-cover', 'tvpt-bridge-background');
     document.documentElement.style.removeProperty('--tvpt-entry-color');
   };
   const overlay = (config) => {
@@ -95,7 +95,7 @@
     const nativeSupported = config.native?.enabled && CSS.supports?.('view-transition-name: tvpt-test') && 'onpageswap' in window && 'onpagereveal' in window;
     if (nativeSupported) {
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,native:true,nativeDuration:Number(config.native.duration)||0.8,nativeEasing:config.native.easing||'cubic-bezier(.16,1,.3,1)',cover:false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
+        sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,native:true,nativeDuration:Number(config.native.duration)||0.8,nativeEasing:config.native.easing||'cubic-bezier(.16,1,.3,1)',cover:false,bridgeBackground:config.navigation?.bridgeBackground!==false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
       } catch (_) {}
       document.documentElement.style.setProperty('--tvpt-native-duration', `${Number(config.native.duration) || 0.8}s`);
       document.documentElement.style.setProperty('--tvpt-native-easing', config.native.easing || 'cubic-bezier(.16,1,.3,1)');
@@ -107,7 +107,7 @@
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: link, overlay: transitionOverlay};
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
+      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',bridgeBackground:config.navigation?.bridgeBackground!==false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
     } catch (_) {}
     const navigate = () => location.assign(link.href);
     const timer = setTimeout(navigate, Number(config.navigation?.timeout) || 2500);

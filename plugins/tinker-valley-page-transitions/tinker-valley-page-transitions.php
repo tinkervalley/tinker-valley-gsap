@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.1
+ * Version: 0.4.2
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.1' );
+define( 'TVPT_VERSION', '0.4.2' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -50,7 +50,7 @@ final class TV_Page_Transitions {
 		return array(
 			'enabled' => true, 'condition' => 'all',
 			'links' => array( 'selector' => 'a[href]', 'exclude' => '.no-transition, [download], [target="_blank"]', 'destination' => '', 'sameOrigin' => true ),
-			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true ),
+			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true, 'bridgeBackground' => true ),
 			'native' => array( 'enabled' => false, 'duration' => 0.8, 'easing' => 'cubic-bezier(0.16, 1, 0.3, 1)' ),
 			'overlay' => array( 'enabled' => false, 'color' => '#111111', 'className' => 'tvpt-overlay' ),
 			'pageTarget' => 'document | body > *',
@@ -98,6 +98,7 @@ final class TV_Page_Transitions {
 				<label class="check"><input type="checkbox" data-path="links.sameOrigin"> Same-origin links only</label>
 				<label class="check"><input type="checkbox" data-path="navigation.scrollTop"> Scroll new page to top</label>
 				<label class="check"><input type="checkbox" data-path="navigation.waitForLoad"> Wait for full page load before entry</label>
+				<label class="check"><input type="checkbox" data-path="navigation.bridgeBackground"> Bridge background color between pages</label>
 			</div>
 			<details class="tvpt-advanced">
 				<summary><?php esc_html_e( 'Overlay, native transitions, and safety options', 'tvpt' ); ?></summary>
@@ -181,8 +182,8 @@ ease: power3.inOut</pre>
 		$native_enabled = false;
 		foreach ( $this->published_configs() as $config ) { if ( ! empty( $config['native']['enabled'] ) ) { $native_enabled = true; break; } }
 		$native_css = $native_enabled ? '@view-transition{navigation:auto}::view-transition-group(*){animation-duration:var(--tvpt-native-duration,.8s);animation-timing-function:var(--tvpt-native-easing,cubic-bezier(.16,1,.3,1))}' : '';
-		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-entering:not(.tvpt-has-cover){background:var(--tvpt-entry-color,#fff)}html.tvpt-entering:not(.tvpt-has-cover) body{visibility:hidden}html.tvpt-entering.tvpt-has-cover::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '<script>try{var s=JSON.parse(sessionStorage.getItem("tvpt:navigation")||"null");if(s&&!s.native){document.documentElement.style.setProperty("--tvpt-entry-color",s.cover?(s.color||"#111"):(s.pageColor||s.themeColor||"#fff"));document.documentElement.classList.add("tvpt-entering");if(s.cover){document.documentElement.classList.add("tvpt-has-cover")}}if(s&&s.native){document.documentElement.style.setProperty("--tvpt-native-duration",(s.nativeDuration||.8)+"s");document.documentElement.style.setProperty("--tvpt-native-easing",s.nativeEasing||"cubic-bezier(.16,1,.3,1)")}if(s&&s.themeColor){var lock=function(m){if(m&&m.name==="theme-color"&&!m.hasAttribute("data-tvpt-theme-lock")){m.setAttribute("data-tvpt-original-theme",m.content||"");m.content=s.themeColor}};document.querySelectorAll("meta[name=theme-color]").forEach(lock);var own=document.createElement("meta");own.name="theme-color";own.content=s.themeColor;own.setAttribute("data-tvpt-theme-lock","1");document.head.appendChild(own);window.__tvptThemeObserver=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===1&&n.matches&&n.matches("meta[name=theme-color]"))lock(n)})})});window.__tvptThemeObserver.observe(document.head,{childList:true})}}catch(e){}</script>';
+		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-entering.tvpt-bridge-background:not(.tvpt-has-cover){background:var(--tvpt-entry-color,#fff)}html.tvpt-entering:not(.tvpt-has-cover) body{visibility:hidden}html.tvpt-entering.tvpt-has-cover::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<script>try{var s=JSON.parse(sessionStorage.getItem("tvpt:navigation")||"null");if(s&&!s.native){document.documentElement.classList.add("tvpt-entering");if(s.cover){document.documentElement.style.setProperty("--tvpt-entry-color",s.color||"#111");document.documentElement.classList.add("tvpt-has-cover")}else if(s.bridgeBackground!==false){document.documentElement.style.setProperty("--tvpt-entry-color",s.pageColor||s.themeColor||"#fff");document.documentElement.classList.add("tvpt-bridge-background")}}if(s&&s.native){document.documentElement.style.setProperty("--tvpt-native-duration",(s.nativeDuration||.8)+"s");document.documentElement.style.setProperty("--tvpt-native-easing",s.nativeEasing||"cubic-bezier(.16,1,.3,1)")}if(s&&s.themeColor){var lock=function(m){if(m&&m.name==="theme-color"&&!m.hasAttribute("data-tvpt-theme-lock")){m.setAttribute("data-tvpt-original-theme",m.content||"");m.content=s.themeColor}};document.querySelectorAll("meta[name=theme-color]").forEach(lock);var own=document.createElement("meta");own.name="theme-color";own.content=s.themeColor;own.setAttribute("data-tvpt-theme-lock","1");document.head.appendChild(own);window.__tvptThemeObserver=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===1&&n.matches&&n.matches("meta[name=theme-color]"))lock(n)})})});window.__tvptThemeObserver.observe(document.head,{childList:true})}}catch(e){}</script>';
 	}
 }
 
