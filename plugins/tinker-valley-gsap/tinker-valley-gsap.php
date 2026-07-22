@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.3
+ * Version: 0.8.4
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.3' );
+define( 'TV_GSAP_VERSION', '0.8.4' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -244,7 +244,7 @@ final class TV_GSAP_Animator {
 				</table>
 				<div class="tv-import-review" data-import-review hidden>
 					<h2><?php esc_html_e( 'Review timeline names', 'tv-gsap' ); ?></h2>
-					<p><?php esc_html_e( 'Names found inside the JSON are filled automatically. Rename any timeline before importing; unnamed files use a readable version of their filename.', 'tv-gsap' ); ?></p>
+					<p><?php esc_html_e( 'Names found inside the JSON are filled automatically. Rename any timeline and assign its labels before importing; unnamed files use a readable version of their filename.', 'tv-gsap' ); ?> <a href="<?php echo esc_url( admin_url( 'edit-tags.php?taxonomy=tv_gsap_folder&post_type=' . self::POST_TYPE ) ); ?>"><?php esc_html_e( 'Manage labels', 'tv-gsap' ); ?></a></p>
 					<div data-import-rows></div>
 				</div>
 				<?php submit_button( __( 'Import timelines', 'tv-gsap' ), 'primary', 'submit', true, array( 'data-import-submit' => '', 'disabled' => 'disabled' ) ); ?>
@@ -269,6 +269,7 @@ final class TV_GSAP_Animator {
 			wp_die( esc_html__( 'Import no more than 50 timeline files at once.', 'tv-gsap' ) );
 		}
 		$requested_names = isset( $_POST['tv_gsap_import_names'] ) && is_array( $_POST['tv_gsap_import_names'] ) ? wp_unslash( $_POST['tv_gsap_import_names'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$requested_labels = isset( $_POST['tv_gsap_import_labels'] ) && is_array( $_POST['tv_gsap_import_labels'] ) ? wp_unslash( $_POST['tv_gsap_import_labels'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$prepared = array();
 
 		foreach ( $errors as $index => $upload_error ) {
@@ -289,8 +290,18 @@ final class TV_GSAP_Animator {
 			$json_name   = isset( $decoded['name'] ) && is_scalar( $decoded['name'] ) ? sanitize_text_field( (string) $decoded['name'] ) : '';
 			$file_name   = $this->timeline_name_from_filename( $original_name );
 			$name        = $custom_name ?: ( $json_name ?: ( $file_name ?: __( 'New Timeline', 'tv-gsap' ) ) );
+			$label_ids   = isset( $requested_labels[ $index ] ) && is_array( $requested_labels[ $index ] ) ? array_map( 'absint', $requested_labels[ $index ] ) : array();
+			$label_ids   = array_values(
+				array_filter(
+					array_unique( $label_ids ),
+					function ( $term_id ) {
+						$term = get_term( $term_id, 'tv_gsap_folder' );
+						return $term && ! is_wp_error( $term );
+					}
+				)
+			);
 			unset( $decoded['name'] );
-			$prepared[] = array( 'name' => $name, 'config' => $decoded );
+			$prepared[] = array( 'name' => $name, 'config' => $decoded, 'labels' => $label_ids );
 		}
 
 		$post_ids = array();
@@ -307,6 +318,7 @@ final class TV_GSAP_Animator {
 				wp_die( esc_html( $post_id->get_error_message() ) );
 			}
 			update_post_meta( $post_id, self::META_KEY, $this->sanitize_config( $this->restore_config_keys( $timeline['config'] ) ) );
+			if ( $timeline['labels'] ) wp_set_post_terms( $post_id, $timeline['labels'], 'tv_gsap_folder', false );
 			$post_ids[] = $post_id;
 		}
 
@@ -681,6 +693,20 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		wp_enqueue_script( 'tv-gsap-admin', TV_GSAP_URL . 'assets/admin.js', array(), TV_GSAP_VERSION, true );
 		if ( false !== strpos( $hook, 'tv-gsap-import' ) ) {
 			wp_enqueue_script( 'tv-gsap-import', TV_GSAP_URL . 'assets/import.js', array(), TV_GSAP_VERSION, true );
+			$terms  = get_terms( array( 'taxonomy' => 'tv_gsap_folder', 'hide_empty' => false, 'orderby' => 'name' ) );
+			$labels = array();
+			if ( ! is_wp_error( $terms ) ) {
+				foreach ( $terms as $term ) {
+					$color    = $this->label_color( $term->term_id );
+					$labels[] = array(
+						'id'        => (int) $term->term_id,
+						'name'      => $term->name,
+						'color'     => $color,
+						'textColor' => $this->label_text_color( $color ),
+					);
+				}
+			}
+			wp_localize_script( 'tv-gsap-import', 'TVGSAP_IMPORT', array( 'labels' => $labels ) );
 		}
 	}
 
