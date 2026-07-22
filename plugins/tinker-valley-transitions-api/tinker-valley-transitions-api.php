@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.2' );
+define( 'TVNTA_VERSION', '0.1.3' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -112,6 +112,8 @@ final class TV_Native_Transitions_API {
 				<label class="check"><input type="checkbox" data-path="options.reducedMotion"> Disable for reduced motion</label>
 				<label class="check"><input type="checkbox" data-path="options.skipTraverse"> Skip browser Back/Forward transitions</label>
 				<label><span>Wait for element ID</span><input data-path="options.criticalId" placeholder="brx-content"><small>Optional ID without <code>#</code>. Keeps the old page visible until this element is parsed.</small></label>
+				<label><span>Outgoing snapshot blend</span><select data-path="old.mixBlendMode"><option value="">Browser default</option><option value="normal">normal</option><option value="plus-lighter">plus-lighter</option><option value="multiply">multiply</option><option value="screen">screen</option><option value="overlay">overlay</option><option value="darken">darken</option><option value="lighten">lighten</option></select><small>Use <code>normal</code> to remove Safari's grey blend.</small></label>
+				<label><span>Incoming snapshot blend</span><select data-path="new.mixBlendMode"><option value="">Browser default</option><option value="normal">normal</option><option value="plus-lighter">plus-lighter</option><option value="multiply">multiply</option><option value="screen">screen</option><option value="overlay">overlay</option><option value="darken">darken</option><option value="lighten">lighten</option></select><small>For slide transitions, choose <code>normal</code>.</small></label>
 			</div>
 
 			<div class="tvnta-columns">

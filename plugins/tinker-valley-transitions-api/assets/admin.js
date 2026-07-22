@@ -42,10 +42,6 @@
       <label><span>${label}</span><input type="number" data-phase-field="${key}" value="${escapeHtml(phase[key])}" step="${step}" ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''}></label>`).join('')}
       <label class="wide"><span>Easing</span><input data-phase-field="easing" value="${escapeHtml(phase.easing)}"><small>CSS easing such as <code>ease</code> or <code>cubic-bezier(0.16, 1, 0.3, 1)</code>.</small></label>
       <label><span>Transform origin</span><input data-phase-field="origin" value="${escapeHtml(phase.origin)}"></label>
-      <label><span>Mix blend mode</span><select data-phase-field="mixBlendMode">
-        <option value="" ${!phase.mixBlendMode ? 'selected' : ''}>Browser default</option>
-        ${['normal','plus-lighter','multiply','screen','overlay','darken','lighten'].map((mode) => `<option value="${mode}" ${phase.mixBlendMode === mode ? 'selected' : ''}>${mode}</option>`).join('')}
-      </select><small>Use <code>normal</code> to prevent Safari's default snapshot blending.</small></label>
       <label class="wide"><span>Clip path</span><input data-phase-field="clipPath" value="${escapeHtml(phase.clipPath)}" placeholder="Optional: inset(0 0 100% 0)"></label>
     </div>`;
     container.querySelectorAll('[data-phase-field]').forEach((input) => input.addEventListener('input', () => {
@@ -97,6 +93,8 @@
     if (!preset) return;
     config.old = {...preset.old};
     config.new = {...preset.new};
+    app.querySelector('[data-path="old.mixBlendMode"]').value = config.old.mixBlendMode || '';
+    app.querySelector('[data-path="new.mixBlendMode"]').value = config.new.mixBlendMode || '';
     renderPhase('old');
     renderPhase('new');
     sync();
