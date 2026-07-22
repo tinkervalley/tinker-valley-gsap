@@ -1,4 +1,5 @@
 {
+  "name": "Menu Open Close",
   "enabled": true,
   "respectReducedMotion": true,
   "preventFouc": false,

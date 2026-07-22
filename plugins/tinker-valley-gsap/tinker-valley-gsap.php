@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.7.4
+ * Version: 0.8.0
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.7.4' );
+define( 'TV_GSAP_VERSION', '0.8.0' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -27,6 +27,7 @@ final class TV_GSAP_Animator {
 		add_action( 'save_post_' . self::POST_TYPE, array( $this, 'save_timeline' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_assets' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
+		add_action( 'admin_post_tv_gsap_import', array( $this, 'import_timeline' ) );
 		add_action( 'admin_post_tv_gsap_export_all', array( $this, 'export_all' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'frontend_assets' ) );
 		add_action( 'wp_head', array( $this, 'fouc_guard' ), 1 );
@@ -83,12 +84,90 @@ final class TV_GSAP_Animator {
 	public function admin_menu() {
 		add_submenu_page(
 			'edit.php?post_type=' . self::POST_TYPE,
+			__( 'Import Timeline', 'tv-gsap' ),
+			__( 'Import', 'tv-gsap' ),
+			'edit_posts',
+			'tv-gsap-import',
+			array( $this, 'render_import_page' ),
+			2
+		);
+
+		add_submenu_page(
+			'edit.php?post_type=' . self::POST_TYPE,
 			__( 'Export Timelines', 'tv-gsap' ),
 			__( 'Export', 'tv-gsap' ),
 			'edit_posts',
 			'tv-gsap-export',
 			array( $this, 'render_export_page' )
 		);
+	}
+
+	public function render_import_page() {
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Import GSAP Timeline', 'tv-gsap' ); ?></h1>
+			<p><?php esc_html_e( 'Choose a single-timeline JSON file. A new draft timeline will be created and opened for editing.', 'tv-gsap' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
+				<input type="hidden" name="action" value="tv_gsap_import">
+				<?php wp_nonce_field( 'tv_gsap_import', 'tv_gsap_import_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="tv-gsap-import-file"><?php esc_html_e( 'Timeline JSON', 'tv-gsap' ); ?></label></th>
+						<td><input id="tv-gsap-import-file" name="tv_gsap_import_file" type="file" accept="application/json,.json" required></td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Import and edit timeline', 'tv-gsap' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public function import_timeline() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You are not allowed to import timelines.', 'tv-gsap' ) );
+		}
+		check_admin_referer( 'tv_gsap_import', 'tv_gsap_import_nonce' );
+
+		if ( empty( $_FILES['tv_gsap_import_file'] ) || ! isset( $_FILES['tv_gsap_import_file']['error'] ) ) {
+			wp_die( esc_html__( 'Choose a JSON file to import.', 'tv-gsap' ) );
+		}
+
+		$file = $_FILES['tv_gsap_import_file']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( UPLOAD_ERR_OK !== (int) $file['error'] || empty( $file['tmp_name'] ) ) {
+			wp_die( esc_html__( 'The timeline file could not be uploaded.', 'tv-gsap' ) );
+		}
+		if ( ! is_uploaded_file( $file['tmp_name'] ) || ( isset( $file['size'] ) && (int) $file['size'] > 2 * MB_IN_BYTES ) ) {
+			wp_die( esc_html__( 'The timeline file is invalid or larger than 2 MB.', 'tv-gsap' ) );
+		}
+
+		$contents = file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false === $contents ) {
+			wp_die( esc_html__( 'The timeline file could not be read.', 'tv-gsap' ) );
+		}
+		$decoded  = json_decode( $contents, true );
+		if ( ! is_array( $decoded ) || ! isset( $decoded['steps'] ) || ! is_array( $decoded['steps'] ) ) {
+			wp_die( esc_html__( 'This is not a valid single-timeline Tinker Valley GSAP import.', 'tv-gsap' ) );
+		}
+
+		$name = isset( $decoded['name'] ) && is_scalar( $decoded['name'] ) ? sanitize_text_field( (string) $decoded['name'] ) : '';
+		if ( '' === $name ) $name = __( 'New Timeline', 'tv-gsap' );
+		unset( $decoded['name'] );
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => self::POST_TYPE,
+				'post_status' => 'draft',
+				'post_title'  => $name,
+			),
+			true
+		);
+		if ( is_wp_error( $post_id ) ) {
+			wp_die( esc_html( $post_id->get_error_message() ) );
+		}
+
+		update_post_meta( $post_id, self::META_KEY, $this->sanitize_config( $this->restore_config_keys( $decoded ) ) );
+		wp_safe_redirect( get_edit_post_link( $post_id, 'url' ) );
+		exit;
 	}
 
 	private function export_all_url() {
@@ -154,6 +233,7 @@ final class TV_GSAP_Animator {
 		$config['trigger'] = wp_parse_args( isset( $config['trigger'] ) && is_array( $config['trigger'] ) ? $config['trigger'] : array(), $defaults['trigger'] );
 		$config['timeline'] = wp_parse_args( isset( $config['timeline'] ) && is_array( $config['timeline'] ) ? $config['timeline'] : array(), $defaults['timeline'] );
 		$config['scrollTrigger'] = wp_parse_args( isset( $config['scrollTrigger'] ) && is_array( $config['scrollTrigger'] ) ? $config['scrollTrigger'] : array(), $defaults['scrollTrigger'] );
+		$config['name'] = $post->post_title ? $post->post_title : __( 'New Timeline', 'tv-gsap' );
 		?>
 		<div id="tv-gsap-app" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<div class="tv-toolbar">
@@ -283,12 +363,13 @@ Then return a valid Tinker Valley GSAP Animator import JSON file using the instr
 					<p><button type="button" class="button" data-copy-ai-instructions><?php esc_html_e( 'Copy AI instructions', 'tv-gsap' ); ?></button> <span class="tv-copy-status" data-copy-ai-status aria-live="polite"></span></p>
 					<textarea class="tv-ai-instructions" rows="28" readonly data-ai-instructions>You create single-timeline JSON import files for the WordPress plugin “Tinker Valley GSAP Animator” by Tinker Valley.
 
-Return one valid JSON object and nothing else. Do not use Markdown fences, comments, JavaScript functions, undefined, trailing commas, or explanatory text. The root object must contain a steps array.
+Return one valid JSON object and nothing else. Do not use Markdown fences, comments, JavaScript functions, undefined, trailing commas, or explanatory text. The root object must begin with a descriptive name field and contain a steps array.
 
 If markup, a Bricks structure, or existing classes/attributes are supplied, choose the most stable trigger and target selectors. Prefer semantic gsap-* classes for animation hooks and data-* attributes for relationships or dynamic values. Avoid brittle selectors based on generated IDs, deep nth-child chains, or presentation-only structure. If suitable hooks do not exist, first provide a short selector plan identifying the semantic gsap-* classes or data-* attributes to add and the exact elements that receive them. After the user confirms the hooks—or if the user explicitly asks you to decide them—generate the import JSON using those selectors.
 
 Use this root structure:
 {
+  "name": "Semantic timeline name",
   "enabled": true,
   "respectReducedMotion": true,
   "preventFouc": false,
@@ -377,6 +458,7 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 
 		$decoded = json_decode( wp_unslash( $_POST['tv_gsap_config'] ), true );
 		if ( is_array( $decoded ) ) {
+			unset( $decoded['name'] );
 			update_post_meta( $post_id, self::META_KEY, $this->sanitize_config( $this->restore_config_keys( $decoded ) ) );
 		}
 	}

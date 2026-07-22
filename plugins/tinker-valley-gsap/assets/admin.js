@@ -217,7 +217,10 @@
 
   app.querySelector('[data-add-step]').addEventListener('click', () => { config.steps.push(newStep()); render(); });
   app.querySelector('[data-export]').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(config, null, 2)], {type: 'application/json'});
+    const title = document.querySelector('#title');
+    const exported = Object.assign({}, config, {name: (title && title.value.trim()) || config.name || 'New Timeline'});
+    const orderedExport = Object.assign({name: exported.name}, exported);
+    const blob = new Blob([JSON.stringify(orderedExport, null, 2)], {type: 'application/json'});
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = 'tv-gsap-timeline.json';
@@ -232,6 +235,8 @@
       const imported = JSON.parse(await importFile.files[0].text());
       if (!imported || !Array.isArray(imported.steps)) throw new Error('This is not a Tinker Valley timeline export.');
       config = imported;
+      const title = document.querySelector('#title');
+      if (title && imported.name) title.value = imported.name;
       app.querySelectorAll('[data-path]').forEach((input) => {
         const value = get(input.dataset.path);
         if (input.type === 'checkbox') input.checked = Boolean(value);

@@ -14,7 +14,7 @@ A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows b
 - ScrollTrigger start/end, toggle actions, scrub, pin, and markers
 - SplitText characters, words, lines, masks, and responsive auto-splitting
 - Bricks nestable **TV GSAP Anchor** element
-- JSON import/export and reduced-motion preference handling
+- Top-level JSON import that creates a named draft timeline, editor import/export, and reduced-motion preference handling
 - Automatic initialization for AJAX and query-loop content
 - `[tv_gsap_anchor]` shortcode and public JavaScript control API
 
@@ -25,6 +25,8 @@ A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows b
 3. Activate **Tinker Valley GSAP Animator**.
 4. Open **GSAP Timelines → Add Timeline**.
 5. Configure the trigger, add one or more tweens, then publish the timeline.
+
+To create a timeline directly from a JSON file, open **GSAP Timelines → Import**. The importer uses the root `name` field as the post title and opens the new draft for editing. Older imports without `name` remain supported and are titled **New Timeline**.
 
 Only published timelines load on the frontend. GSAP, ScrollTrigger, and SplitText 3.15.0 are bundled, so the frontend does not depend on a third-party CDN.
 
