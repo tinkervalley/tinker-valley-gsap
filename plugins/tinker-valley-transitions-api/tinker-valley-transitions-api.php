@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.6
+ * Version: 0.1.7
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.6' );
+define( 'TVNTA_VERSION', '0.1.7' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -133,7 +133,7 @@ final class TV_Native_Transitions_API {
 				<p><strong>Link selector</strong> decides which links activate this transition. It may target the anchor directly, such as <code>.project-card a</code>, or an attribute such as <code>[data-transition="project"]</code>. The shared element does not have to be the clicked element.</p>
 				<p>Published transitions are checked from highest to lowest <strong>Priority</strong>. The first matching transition wins and no lower-priority transition is considered. For example, use priority <code>0</code> for a general <code>a[href]</code> transition and priority <code>10</code> for <code>#finish-lab-cta</code>; the CTA does not need to be excluded from the general transition.</p>
 				<h3>Shared-element selectors</h3>
-				<p>A selector is applied on both pages. The name connects its old and new snapshots:</p>
+				<p>A selector is applied on both pages. The name connects its old and new snapshots. Shared-element names are activated only when this transition wins the link match, so elements configured on a specific CTA transition will not morph when another link is clicked.</p>
 				<table><thead><tr><th>Selector</th><th>Name</th><th>Result</th></tr></thead><tbody>
 					<tr><td><code>#brx-header</code></td><td><code>site-header</code></td><td>The header stays continuous between pages.</td></tr>
 					<tr><td><code>.project-featured-image</code></td><td><code>project-image</code></td><td>The image morphs to the matching destination image.</td></tr>
@@ -242,7 +242,10 @@ final class TV_Native_Transitions_API {
 				$selector = isset( $shared['selector'] ) ? trim( wp_strip_all_tags( $shared['selector'] ) ) : '';
 				$name = isset( $shared['name'] ) ? sanitize_key( $shared['name'] ) : '';
 				if ( ! $selector || ! $name || preg_match( '/[{};<>]/', $selector ) ) continue;
-				$css .= $selector . '{view-transition-name:' . $name . '}';
+				// Activate shared names only while this transition is selected. The first
+				// selector supports the document root; the second supports descendants
+				// while safely containing comma-separated selectors inside :is().
+				$css .= $prefix . ':is(' . $selector . '),' . $prefix . ' :is(' . $selector . '){view-transition-name:' . $name . '}';
 			}
 		}
 		$css .= '::view-transition-group(*){animation-fill-mode:both}';

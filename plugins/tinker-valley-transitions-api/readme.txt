@@ -17,6 +17,7 @@ Supported browsers animate eligible same-origin navigation. Unsupported browsers
 = 0.1.5 =
 * Add a priority field to every native transition.
 * Check transitions from highest to lowest priority and stop at the first matching post.
+* Scope shared-element mappings to the transition that won the clicked link.
 
 = 0.1.4 =
 * Allow any valid numeric value in opacity, movement, scale, blur, duration, and delay fields.
