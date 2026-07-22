@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.2
+ * Version: 0.8.3
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.2' );
+define( 'TV_GSAP_VERSION', '0.8.3' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -41,6 +41,7 @@ final class TV_GSAP_Animator {
 		add_action( 'tv_gsap_folder_edit_form_fields', array( $this, 'render_edit_label_color' ) );
 		add_action( 'created_tv_gsap_folder', array( $this, 'save_label_color' ) );
 		add_action( 'edited_tv_gsap_folder', array( $this, 'save_label_color' ) );
+		add_action( 'admin_notices', array( $this, 'import_notice' ) );
 	}
 
 	public function register_post_type() {
@@ -231,17 +232,22 @@ final class TV_GSAP_Animator {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Import GSAP Timeline', 'tv-gsap' ); ?></h1>
-			<p><?php esc_html_e( 'Choose a single-timeline JSON file. A new draft timeline will be created and opened for editing.', 'tv-gsap' ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
+			<p><?php esc_html_e( 'Choose one or more single-timeline JSON files. Each valid file creates a separate draft timeline.', 'tv-gsap' ); ?></p>
+			<form id="tv-gsap-bulk-import" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
 				<input type="hidden" name="action" value="tv_gsap_import">
 				<?php wp_nonce_field( 'tv_gsap_import', 'tv_gsap_import_nonce' ); ?>
 				<table class="form-table" role="presentation">
 					<tr>
-						<th scope="row"><label for="tv-gsap-import-file"><?php esc_html_e( 'Timeline JSON', 'tv-gsap' ); ?></label></th>
-						<td><input id="tv-gsap-import-file" name="tv_gsap_import_file" type="file" accept="application/json,.json" required></td>
+						<th scope="row"><label for="tv-gsap-import-files"><?php esc_html_e( 'Timeline JSON files', 'tv-gsap' ); ?></label></th>
+						<td><input id="tv-gsap-import-files" name="tv_gsap_import_files[]" type="file" accept="application/json,.json" multiple required><p class="description"><?php esc_html_e( 'Select several files at once. The maximum number may depend on your server upload settings.', 'tv-gsap' ); ?></p></td>
 					</tr>
 				</table>
-				<?php submit_button( __( 'Import and edit timeline', 'tv-gsap' ) ); ?>
+				<div class="tv-import-review" data-import-review hidden>
+					<h2><?php esc_html_e( 'Review timeline names', 'tv-gsap' ); ?></h2>
+					<p><?php esc_html_e( 'Names found inside the JSON are filled automatically. Rename any timeline before importing; unnamed files use a readable version of their filename.', 'tv-gsap' ); ?></p>
+					<div data-import-rows></div>
+				</div>
+				<?php submit_button( __( 'Import timelines', 'tv-gsap' ), 'primary', 'submit', true, array( 'data-import-submit' => '', 'disabled' => 'disabled' ) ); ?>
 			</form>
 		</div>
 		<?php
@@ -253,46 +259,78 @@ final class TV_GSAP_Animator {
 		}
 		check_admin_referer( 'tv_gsap_import', 'tv_gsap_import_nonce' );
 
-		if ( empty( $_FILES['tv_gsap_import_file'] ) || ! isset( $_FILES['tv_gsap_import_file']['error'] ) ) {
-			wp_die( esc_html__( 'Choose a JSON file to import.', 'tv-gsap' ) );
+		if ( empty( $_FILES['tv_gsap_import_files'] ) || ! isset( $_FILES['tv_gsap_import_files']['error'] ) || ! is_array( $_FILES['tv_gsap_import_files']['error'] ) ) {
+			wp_die( esc_html__( 'Choose one or more JSON files to import.', 'tv-gsap' ) );
 		}
 
-		$file = $_FILES['tv_gsap_import_file']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		if ( UPLOAD_ERR_OK !== (int) $file['error'] || empty( $file['tmp_name'] ) ) {
-			wp_die( esc_html__( 'The timeline file could not be uploaded.', 'tv-gsap' ) );
+		$uploads = $_FILES['tv_gsap_import_files']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$errors  = $uploads['error'];
+		if ( count( $errors ) > 50 ) {
+			wp_die( esc_html__( 'Import no more than 50 timeline files at once.', 'tv-gsap' ) );
 		}
-		if ( ! is_uploaded_file( $file['tmp_name'] ) || ( isset( $file['size'] ) && (int) $file['size'] > 2 * MB_IN_BYTES ) ) {
-			wp_die( esc_html__( 'The timeline file is invalid or larger than 2 MB.', 'tv-gsap' ) );
+		$requested_names = isset( $_POST['tv_gsap_import_names'] ) && is_array( $_POST['tv_gsap_import_names'] ) ? wp_unslash( $_POST['tv_gsap_import_names'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$prepared = array();
+
+		foreach ( $errors as $index => $upload_error ) {
+			$original_name = isset( $uploads['name'][ $index ] ) ? sanitize_file_name( $uploads['name'][ $index ] ) : '';
+			if ( UPLOAD_ERR_OK !== (int) $upload_error || empty( $uploads['tmp_name'][ $index ] ) ) {
+				wp_die( esc_html( sprintf( __( '%s could not be uploaded.', 'tv-gsap' ), $original_name ?: __( 'A timeline file', 'tv-gsap' ) ) ) );
+			}
+			if ( ! is_uploaded_file( $uploads['tmp_name'][ $index ] ) || ( isset( $uploads['size'][ $index ] ) && (int) $uploads['size'][ $index ] > 2 * MB_IN_BYTES ) ) {
+				wp_die( esc_html( sprintf( __( '%s is invalid or larger than 2 MB.', 'tv-gsap' ), $original_name ?: __( 'A timeline file', 'tv-gsap' ) ) ) );
+			}
+			$contents = file_get_contents( $uploads['tmp_name'][ $index ] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$decoded  = false !== $contents ? json_decode( $contents, true ) : null;
+			if ( ! is_array( $decoded ) || ! isset( $decoded['steps'] ) || ! is_array( $decoded['steps'] ) ) {
+				wp_die( esc_html( sprintf( __( '%s is not a valid single-timeline Tinker Valley GSAP import.', 'tv-gsap' ), $original_name ?: __( 'A selected file', 'tv-gsap' ) ) ) );
+			}
+
+			$custom_name = isset( $requested_names[ $index ] ) ? sanitize_text_field( (string) $requested_names[ $index ] ) : '';
+			$json_name   = isset( $decoded['name'] ) && is_scalar( $decoded['name'] ) ? sanitize_text_field( (string) $decoded['name'] ) : '';
+			$file_name   = $this->timeline_name_from_filename( $original_name );
+			$name        = $custom_name ?: ( $json_name ?: ( $file_name ?: __( 'New Timeline', 'tv-gsap' ) ) );
+			unset( $decoded['name'] );
+			$prepared[] = array( 'name' => $name, 'config' => $decoded );
 		}
 
-		$contents = file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		if ( false === $contents ) {
-			wp_die( esc_html__( 'The timeline file could not be read.', 'tv-gsap' ) );
-		}
-		$decoded  = json_decode( $contents, true );
-		if ( ! is_array( $decoded ) || ! isset( $decoded['steps'] ) || ! is_array( $decoded['steps'] ) ) {
-			wp_die( esc_html__( 'This is not a valid single-timeline Tinker Valley GSAP import.', 'tv-gsap' ) );
-		}
-
-		$name = isset( $decoded['name'] ) && is_scalar( $decoded['name'] ) ? sanitize_text_field( (string) $decoded['name'] ) : '';
-		if ( '' === $name ) $name = __( 'New Timeline', 'tv-gsap' );
-		unset( $decoded['name'] );
-
-		$post_id = wp_insert_post(
-			array(
-				'post_type'   => self::POST_TYPE,
-				'post_status' => 'draft',
-				'post_title'  => $name,
-			),
-			true
-		);
-		if ( is_wp_error( $post_id ) ) {
-			wp_die( esc_html( $post_id->get_error_message() ) );
+		$post_ids = array();
+		foreach ( $prepared as $timeline ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_type'   => self::POST_TYPE,
+					'post_status' => 'draft',
+					'post_title'  => $timeline['name'],
+				),
+				true
+			);
+			if ( is_wp_error( $post_id ) ) {
+				wp_die( esc_html( $post_id->get_error_message() ) );
+			}
+			update_post_meta( $post_id, self::META_KEY, $this->sanitize_config( $this->restore_config_keys( $timeline['config'] ) ) );
+			$post_ids[] = $post_id;
 		}
 
-		update_post_meta( $post_id, self::META_KEY, $this->sanitize_config( $this->restore_config_keys( $decoded ) ) );
-		wp_safe_redirect( get_edit_post_link( $post_id, 'url' ) );
+		if ( 1 === count( $post_ids ) ) {
+			wp_safe_redirect( get_edit_post_link( $post_ids[0], 'url' ) );
+		} else {
+			wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'tv_gsap_imported' => count( $post_ids ) ), admin_url( 'edit.php' ) ) );
+		}
 		exit;
+	}
+
+	private function timeline_name_from_filename( $filename ) {
+		$name = pathinfo( $filename, PATHINFO_FILENAME );
+		$name = preg_replace( '/[-_]+/', ' ', $name );
+		$name = preg_replace( '/\s+/', ' ', trim( $name ) );
+		return $name ? ucwords( $name ) : '';
+	}
+
+	public function import_notice() {
+		$screen = get_current_screen();
+		if ( ! $screen || self::POST_TYPE !== $screen->post_type || empty( $_GET['tv_gsap_imported'] ) ) return; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$count = absint( $_GET['tv_gsap_imported'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! $count ) return;
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( _n( '%d timeline imported as a draft.', '%d timelines imported as drafts.', $count, 'tv-gsap' ), $count ) ) . '</p></div>';
 	}
 
 	private function export_all_url() {
@@ -641,6 +679,9 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		if ( ! $screen || self::POST_TYPE !== $screen->post_type ) return;
 		wp_enqueue_style( 'tv-gsap-admin', TV_GSAP_URL . 'assets/admin.css', array(), TV_GSAP_VERSION );
 		wp_enqueue_script( 'tv-gsap-admin', TV_GSAP_URL . 'assets/admin.js', array(), TV_GSAP_VERSION, true );
+		if ( false !== strpos( $hook, 'tv-gsap-import' ) ) {
+			wp_enqueue_script( 'tv-gsap-import', TV_GSAP_URL . 'assets/import.js', array(), TV_GSAP_VERSION, true );
+		}
 	}
 
 	public function frontend_assets() {
