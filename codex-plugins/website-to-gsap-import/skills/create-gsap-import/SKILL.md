@@ -65,7 +65,7 @@ When creating several files, keep their motion vocabulary consistent. Common fil
 For every JSON file:
 
 1. Parse it with a real JSON parser.
-2. Confirm the root is an object and `steps` is a non-empty array.
+2. Confirm the root is an object, `name` is a non-empty string and the first field, and `steps` is a non-empty array.
 3. Confirm every required root, trigger, timeline, scrollTrigger, step, target, and SplitText field exists.
 4. Confirm all condition, trigger type, method, scope, hover fallback, and SplitText enum values are allowed.
 5. Confirm every selector is a string and each selector matches the intended live element, unless it is explicitly listed as a proposed hook in the selector plan.

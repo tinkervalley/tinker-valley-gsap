@@ -1,4 +1,5 @@
 {
+  "name": "Home Hero On Load",
   "enabled": true,
   "respectReducedMotion": true,
   "condition": "all",
