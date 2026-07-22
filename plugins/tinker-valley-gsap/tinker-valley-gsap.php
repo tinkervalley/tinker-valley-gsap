@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.1
+ * Version: 0.8.2
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.1' );
+define( 'TV_GSAP_VERSION', '0.8.2' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -393,9 +393,9 @@ final class TV_GSAP_Animator {
 
 			<details class="tv-settings"><summary><?php esc_html_e( 'Timeline & ScrollTrigger settings', 'tv-gsap' ); ?></summary>
 				<div class="tv-grid">
-					<label><span>Timeline delay (seconds)</span><input type="number" step="0.05" min="0" data-path="timeline.delay"></label>
-					<label><span>Repeat</span><input type="number" step="1" data-path="timeline.repeat"></label>
-					<label><span>Repeat delay</span><input type="number" step="0.1" data-path="timeline.repeatDelay"></label>
+					<label><span>Timeline delay (seconds)</span><input type="number" step="any" data-path="timeline.delay"></label>
+					<label><span>Repeat</span><input type="number" step="any" data-path="timeline.repeat"></label>
+					<label><span>Repeat delay</span><input type="number" step="any" data-path="timeline.repeatDelay"></label>
 					<label class="tv-check"><input type="checkbox" data-path="timeline.yoyo"> Yoyo</label>
 					<label><span>Start</span><input data-path="scrollTrigger.start"></label>
 					<label><span>End</span><input data-path="scrollTrigger.end"></label>
