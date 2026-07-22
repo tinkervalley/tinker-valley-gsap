@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.7.3
+ * Version: 0.7.4
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.7.3' );
+define( 'TV_GSAP_VERSION', '0.7.4' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -268,6 +268,102 @@ Target: closest | .card</pre></div>
 						<li>If repeated items all control the first result, turn on <strong>Handle separately</strong>.</li>
 						<li>Query-loop and load-more content is detected automatically after it is inserted.</li>
 					</ul>
+				</div>
+			</details>
+			<details class="tv-selector-help tv-ai-help">
+				<summary><?php esc_html_e( 'Instructions for AI Generation', 'tv-gsap' ); ?></summary>
+				<div class="tv-help-content">
+					<p>Use an AI agent to design a timeline and return a JSON file that imports directly into this editor. Describe the result you want and, when possible, give it the relevant HTML, Bricks structure, screenshot, or existing classes and data attributes.</p>
+					<div class="tv-help-note"><strong>Selector help:</strong> the AI can inspect supplied markup and choose the best existing trigger and target selectors automatically. If your elements do not have dependable selectors, ask it to suggest semantic <code>gsap-*</code> classes or <code>data-*</code> attributes first. It should list exactly which elements receive each class, then use those selectors in the generated JSON.</div>
+					<h4>Suggested request</h4>
+					<pre>Review my markup and design a GSAP animation for it.
+Use existing selectors when they are stable. Otherwise, suggest semantic gsap-* classes and tell me which elements need them.
+Then return a valid Tinker Valley GSAP Animator import JSON file using the instructions below.</pre>
+					<h4>Copy these instructions into your AI agent</h4>
+					<p><button type="button" class="button" data-copy-ai-instructions><?php esc_html_e( 'Copy AI instructions', 'tv-gsap' ); ?></button> <span class="tv-copy-status" data-copy-ai-status aria-live="polite"></span></p>
+					<textarea class="tv-ai-instructions" rows="28" readonly data-ai-instructions>You create single-timeline JSON import files for the WordPress plugin “Tinker Valley GSAP Animator” by Tinker Valley.
+
+Return one valid JSON object and nothing else. Do not use Markdown fences, comments, JavaScript functions, undefined, trailing commas, or explanatory text. The root object must contain a steps array.
+
+If markup, a Bricks structure, or existing classes/attributes are supplied, choose the most stable trigger and target selectors. Prefer semantic gsap-* classes for animation hooks and data-* attributes for relationships or dynamic values. Avoid brittle selectors based on generated IDs, deep nth-child chains, or presentation-only structure. If suitable hooks do not exist, first provide a short selector plan identifying the semantic gsap-* classes or data-* attributes to add and the exact elements that receive them. After the user confirms the hooks—or if the user explicitly asks you to decide them—generate the import JSON using those selectors.
+
+Use this root structure:
+{
+  "enabled": true,
+  "respectReducedMotion": true,
+  "preventFouc": false,
+  "foucSelector": "",
+  "condition": "all",
+  "trigger": {
+    "type": "load",
+    "selector": "",
+    "separate": false,
+    "reverseOnLeave": false,
+    "reverseSelector": "",
+    "clickOutsideReverse": false,
+    "clickToggleReverse": false,
+    "clickRestart": false,
+    "continueLink": false,
+    "hoverFallback": "none",
+    "eventName": "tv-gsap:play",
+    "eventOptions": {}
+  },
+  "timeline": {"paused": false, "delay": 0, "repeat": 0, "repeatDelay": 0, "yoyo": false, "defaults": {}},
+  "scrollTrigger": {"start": "top 80%", "end": "bottom 20%", "toggleActions": "play none none reverse", "scrub": false, "pin": false, "markers": false},
+  "steps": []
+}
+
+Allowed trigger.type values: load, scroll, hover, click, dblclick, focus, custom, manual.
+Allowed condition values: all, desktop, aboveMobile, tablet, tabletDown, mobileLandscape, mobileDown, mobilePortrait.
+Bricks breakpoints: desktop is 992px+, aboveMobile is 768px+, tablet is 768–991px, tabletDown is below 992px, mobileLandscape is 478–767px, mobileDown is below 768px, and mobilePortrait is below 478px.
+Allowed hoverFallback values: none, mobileDown, tabletDown, touch.
+Set trigger.separate true when repeated triggers need independent timelines or their attributes resolve different targets.
+clickToggleReverse and clickRestart are mutually exclusive.
+reverseSelector may use values from the main trigger, such as [data-menu-close="{trigger.menuOpen}"].
+clickOutsideReverse reverses when clicking outside the resolved animated targets.
+continueLink plays before following the activated link.
+For scroll triggers, scrub may be false, true, or a number of seconds.
+
+Every step must contain:
+{
+  "name": "Semantic animation name",
+  "condition": "all",
+  "method": "from",
+  "position": 0,
+  "targets": [{"scope": "document", "selector": ".gsap-example"}],
+  "fromVars": {},
+  "toVars": {"y": 24, "autoAlpha": 0, "duration": 0.8, "ease": "expo.out"},
+  "splitText": {"enabled": false, "type": "words,chars", "target": "chars", "autoSplit": false, "mask": ""},
+  "collapsed": false
+}
+
+Allowed methods: to, from, fromTo, set.
+For to, place destination properties in toVars.
+For from, place the starting properties and timing in toVars; leave fromVars empty because the plugin passes toVars to GSAP .from().
+For fromTo, place starting properties in fromVars and destination/timing properties in toVars.
+For set, place immediate values in toVars and omit duration.
+Position may be a JSON number or a GSAP position string such as ">", "&lt;", "+=0.2", "-=0.2", "&lt;0.1", or a label.
+
+Allowed target scopes: document, trigger, eventTarget, children, directChildren, parent, closest, siblings.
+Use selector "&amp;" with trigger or eventTarget to animate that scope element itself.
+Multiple target objects form one flexible GSAP target array.
+An optional exclude property removes matching elements from that target definition.
+
+Dynamic selector examples:
+- data-menu-open="products" becomes {trigger.menuOpen}.
+- document target: [data-menu="{trigger.menuOpen}"]
+- reverse selector: [data-menu-close="{trigger.menuOpen}"]
+- raw attribute: {trigger.attr:aria-controls}
+- event receiver: {eventTarget.cardId} or {eventTarget.attr:aria-controls}
+Use trigger.separate true when each main trigger must resolve its own dynamic values.
+
+Use GSAP camelCase property names, including backgroundColor, clipPath, transformOrigin, xPercent, autoAlpha, and aspectRatio. Direct CSS values are strings, for example "display": "none", "right": "-100%", and "aspectRatio": "1 / 1". Numbers and booleans must remain JSON numbers and booleans. Stagger may be a number or an object. Put easeReverse in toVars when reverse playback needs its own ease. Do not create callback functions because JSON cannot contain executable JavaScript.
+
+SplitText type is a comma-separated combination of chars, words, and lines. target is chars, words, or lines. mask is an empty string, chars, words, or lines. Include the selected target and non-empty mask in type. Use autoSplit true when responsive re-splitting is needed.
+
+Recommended eases: none; power1, power2, power3, or power4 with .in, .out, or .inOut; back; bounce; circ; elastic; expo; and sine with .in, .out, or .inOut. Valid custom GSAP ease strings are also allowed.
+
+Before returning the result, verify that it is strict JSON, the root contains a steps array, every selector is a string, all enum values are allowed, and there are no comments, functions, trailing commas, undefined, NaN, or Markdown fences. Return only the final JSON object unless a selector plan was specifically requested.</textarea>
 				</div>
 			</details>
 		</div>

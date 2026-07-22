@@ -241,5 +241,21 @@
     } catch (error) { window.alert(error.message || 'Could not import this JSON file.'); }
     importFile.value = '';
   });
+  const copyAiButton = app.querySelector('[data-copy-ai-instructions]');
+  if (copyAiButton) copyAiButton.addEventListener('click', async () => {
+    const instructions = app.querySelector('[data-ai-instructions]');
+    const status = app.querySelector('[data-copy-ai-status]');
+    if (!instructions) return;
+    try {
+      await navigator.clipboard.writeText(instructions.value);
+      if (status) status.textContent = 'Copied.';
+    } catch (_) {
+      instructions.focus();
+      instructions.select();
+      document.execCommand('copy');
+      if (status) status.textContent = 'Copied.';
+    }
+    window.setTimeout(() => { if (status) status.textContent = ''; }, 2000);
+  });
   render();
 })();
