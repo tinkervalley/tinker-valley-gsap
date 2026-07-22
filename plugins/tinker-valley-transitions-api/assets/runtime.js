@@ -1,7 +1,10 @@
 (function (window, document) {
   'use strict';
 
-  const configs = window.TVNTA_CONFIG || [];
+  const configs = (window.TVNTA_CONFIG || [])
+    .map((config, index) => ({config, index}))
+    .sort((a, b) => (Number(b.config.priority) || 0) - (Number(a.config.priority) || 0) || a.index - b.index)
+    .map(({config}) => config);
   if (!configs.length) return;
   const KEY = 'tvnta:navigation';
   let selected = null;
@@ -42,10 +45,11 @@
   }
 
   function choose(link) {
-    return configs
-      .map((config, index) => ({config, index}))
-      .filter(({config}) => config.enabled !== false && conditionMatches(config.condition) && eligible(link, config))
-      .sort((a, b) => (Number(b.config.priority) || 0) - (Number(a.config.priority) || 0) || a.index - b.index)[0]?.config || null;
+    for (const config of configs) {
+      if (config.enabled === false || !conditionMatches(config.condition)) continue;
+      if (eligible(link, config)) return config;
+    }
+    return null;
   }
 
   function saveSelection(config, url) {

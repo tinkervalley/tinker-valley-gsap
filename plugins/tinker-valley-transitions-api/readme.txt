@@ -16,7 +16,7 @@ Supported browsers animate eligible same-origin navigation. Unsupported browsers
 
 = 0.1.5 =
 * Add a priority field to every native transition.
-* Select the highest-priority transition when several published posts match the same link.
+* Check transitions from highest to lowest priority and stop at the first matching post.
 
 = 0.1.4 =
 * Allow any valid numeric value in opacity, movement, scale, blur, duration, and delay fields.
