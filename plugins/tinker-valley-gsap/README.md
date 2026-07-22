@@ -1,6 +1,6 @@
 # Tinker Valley GSAP Animator
 
-Current version: 0.7.4
+Current version: 0.8.0
 
 A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.
 
