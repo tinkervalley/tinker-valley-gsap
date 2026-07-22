@@ -15,16 +15,10 @@
     (value === 'mobilePortrait' && matchMedia('(max-width:477px)').matches);
 
   const pageColor = () => {
-    const isOpaque = (color) => Boolean(color) && color !== 'transparent' && !/^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(color);
-    let element = document.elementFromPoint(Math.max(0, window.innerWidth / 2), Math.max(0, window.innerHeight / 2));
-    while (element) {
-      const color = getComputedStyle(element).backgroundColor;
-      if (isOpaque(color)) return color;
-      element = element.parentElement;
-    }
     const html = getComputedStyle(document.documentElement).backgroundColor;
     const body = getComputedStyle(document.body).backgroundColor;
-    return isOpaque(body) ? body : isOpaque(html) ? html : '#ffffff';
+    const isOpaque = (color) => Boolean(color) && color !== 'transparent' && !/^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(color);
+    return isOpaque(html) ? html : isOpaque(body) ? body : '#ffffff';
   };
   const themeColor = () => document.querySelector('meta[name="theme-color"]')?.content || pageColor();
   const releaseThemeColor = () => {
@@ -50,13 +44,6 @@
     element.style.background = config.overlay?.color || '#111';
     return element;
   };
-  const backgroundBridge = (color) => {
-    const element = document.createElement('div');
-    element.className = 'tvpt-background-bridge';
-    element.style.background = color;
-    document.body.appendChild(element);
-    return element;
-  };
   const query = (selector, root = document) => {
     try { return Array.from(root.querySelectorAll(selector)); }
     catch (_) { console.warn('[TV Page Transitions] Invalid selector', selector); return []; }
@@ -70,7 +57,7 @@
     if (scope === 'overlay') return [context.overlay].filter(Boolean);
     if (scope === 'clicked' || scope === 'trigger') result = !selector || selector === '&' ? [context.clicked] : query(selector, context.clicked);
     else result = query(selector);
-    return excludeOverlay !== false ? result.filter((element) => !element.matches?.('.tvpt-overlay, .tvpt-background-bridge') && !element.closest?.('.tvpt-overlay, .tvpt-background-bridge')) : result;
+    return excludeOverlay !== false ? result.filter((element) => !element.matches?.('.tvpt-overlay') && !element.closest?.('.tvpt-overlay')) : result;
   }
 
   function add(timeline, animation, context) {
@@ -118,17 +105,14 @@
     event.preventDefault();
     navigating = true;
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
-    const bridgeColor = pageColor();
-    const bridge = !transitionOverlay && config.navigation?.bridgeBackground !== false ? backgroundBridge(bridgeColor) : null;
     const context = {clicked: link, overlay: transitionOverlay};
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',bridgeBackground:config.navigation?.bridgeBackground!==false,pageColor:bridgeColor,themeColor:themeColor(),time:Date.now()}));
+      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',bridgeBackground:config.navigation?.bridgeBackground!==false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
     } catch (_) {}
     const navigate = () => location.assign(link.href);
     const timer = setTimeout(navigate, Number(config.navigation?.timeout) || 2500);
     const timeline = activeExitTimeline = gsap.timeline({onComplete: () => { clearTimeout(timer); navigate(); }});
     (config.exit || []).forEach((animation) => add(timeline, animation, context));
-    if (bridge) timeline.set(bridge, {opacity: 1}, '>');
     if (!timeline.duration()) { clearTimeout(timer); navigate(); }
   }, {capture: true});
 
@@ -165,7 +149,7 @@
       activeExitTimeline.kill();
       activeExitTimeline = null;
     }
-    document.querySelectorAll('.tvpt-overlay, .tvpt-background-bridge').forEach((element) => element.remove());
+    document.querySelectorAll('.tvpt-overlay').forEach((element) => element.remove());
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enter, {once: true});

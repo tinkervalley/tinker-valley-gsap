@@ -1,6 +1,6 @@
 # Tinker Valley Page Transitions
 
-Current version: 0.4.3
+Current version: 0.4.2
 
 Requires Tinker Valley GSAP Animator 0.4.2 or newer.
 
