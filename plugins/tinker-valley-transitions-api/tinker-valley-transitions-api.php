@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.1' );
+define( 'TVNTA_VERSION', '0.1.2' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -62,12 +62,12 @@ final class TV_Native_Transitions_API {
 			'old'       => array(
 				'opacity' => 0, 'x' => 0, 'y' => -18, 'scale' => 1, 'blur' => 10,
 				'duration' => 0.4, 'delay' => 0, 'easing' => 'cubic-bezier(0.4, 0, 1, 1)',
-				'origin' => 'center center', 'clipPath' => '',
+				'origin' => 'center center', 'clipPath' => '', 'mixBlendMode' => '',
 			),
 			'new'       => array(
 				'opacity' => 0, 'x' => 0, 'y' => 18, 'scale' => 1, 'blur' => 10,
 				'duration' => 0.65, 'delay' => 0, 'easing' => 'cubic-bezier(0.16, 1, 0.3, 1)',
-				'origin' => 'center center', 'clipPath' => '',
+				'origin' => 'center center', 'clipPath' => '', 'mixBlendMode' => '',
 			),
 			'shared' => array(),
 		);
@@ -205,6 +205,8 @@ final class TV_Native_Transitions_API {
 		$delay = max( 0, $this->number( $phase['delay'] ) );
 		$easing = $this->css_value( $phase['easing'] );
 		$origin = $this->css_value( $phase['origin'] );
+		$allowed_blends = array( 'normal', 'plus-lighter', 'multiply', 'screen', 'overlay', 'darken', 'lighten' );
+		$blend = isset( $phase['mixBlendMode'] ) && in_array( $phase['mixBlendMode'], $allowed_blends, true ) ? $phase['mixBlendMode'] : '';
 		$clip = trim( $this->css_value( $phase['clipPath'] ) );
 		$from = $incoming ? sprintf( 'opacity:%s;transform:translate(%spx,%spx) scale(%s);filter:blur(%spx);', $opacity, $x, $y, $scale, $blur ) : 'opacity:1;transform:none;filter:blur(0);';
 		$to = $incoming ? 'opacity:1;transform:none;filter:blur(0);' : sprintf( 'opacity:%s;transform:translate(%spx,%spx) scale(%s);filter:blur(%spx);', $opacity, $x, $y, $scale, $blur );
@@ -212,7 +214,7 @@ final class TV_Native_Transitions_API {
 			if ( $incoming ) $from .= 'clip-path:' . $clip . ';';
 			else $to .= 'clip-path:' . $clip . ';';
 		}
-		return array( 'from' => $from, 'to' => $to, 'duration' => $duration, 'delay' => $delay, 'easing' => $easing ?: 'ease', 'origin' => $origin ?: 'center center' );
+		return array( 'from' => $from, 'to' => $to, 'duration' => $duration, 'delay' => $delay, 'easing' => $easing ?: 'ease', 'origin' => $origin ?: 'center center', 'blend' => $blend );
 	}
 
 	private function generated_css( $configs ) {
@@ -227,8 +229,8 @@ final class TV_Native_Transitions_API {
 			$css .= '@keyframes ' . $old_key . '{from{' . $old['from'] . '}to{' . $old['to'] . '}}';
 			$css .= '@keyframes ' . $new_key . '{from{' . $new['from'] . '}to{' . $new['to'] . '}}';
 			$prefix = 'html.tvnta-transition-' . absint( $config['id'] );
-			$css .= $prefix . '::view-transition-old(root){animation:' . $old['duration'] . 's ' . $old['easing'] . ' ' . $old['delay'] . 's both ' . $old_key . ';transform-origin:' . $old['origin'] . '}';
-			$css .= $prefix . '::view-transition-new(root){animation:' . $new['duration'] . 's ' . $new['easing'] . ' ' . $new['delay'] . 's both ' . $new_key . ';transform-origin:' . $new['origin'] . '}';
+			$css .= $prefix . '::view-transition-old(root){animation:' . $old['duration'] . 's ' . $old['easing'] . ' ' . $old['delay'] . 's both ' . $old_key . ';transform-origin:' . $old['origin'] . ( $old['blend'] ? ';mix-blend-mode:' . $old['blend'] : '' ) . '}';
+			$css .= $prefix . '::view-transition-new(root){animation:' . $new['duration'] . 's ' . $new['easing'] . ' ' . $new['delay'] . 's both ' . $new_key . ';transform-origin:' . $new['origin'] . ( $new['blend'] ? ';mix-blend-mode:' . $new['blend'] : '' ) . '}';
 			$shared_duration = max( $old['duration'] + $old['delay'], $new['duration'] + $new['delay'] );
 			$css .= $prefix . '::view-transition-group(*){animation-duration:' . $shared_duration . 's;animation-timing-function:' . $new['easing'] . '}';
 			foreach ( $config['shared'] as $shared ) {

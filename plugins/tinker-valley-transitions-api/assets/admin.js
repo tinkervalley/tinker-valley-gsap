@@ -42,6 +42,10 @@
       <label><span>${label}</span><input type="number" data-phase-field="${key}" value="${escapeHtml(phase[key])}" step="${step}" ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''}></label>`).join('')}
       <label class="wide"><span>Easing</span><input data-phase-field="easing" value="${escapeHtml(phase.easing)}"><small>CSS easing such as <code>ease</code> or <code>cubic-bezier(0.16, 1, 0.3, 1)</code>.</small></label>
       <label><span>Transform origin</span><input data-phase-field="origin" value="${escapeHtml(phase.origin)}"></label>
+      <label><span>Mix blend mode</span><select data-phase-field="mixBlendMode">
+        <option value="" ${!phase.mixBlendMode ? 'selected' : ''}>Browser default</option>
+        ${['normal','plus-lighter','multiply','screen','overlay','darken','lighten'].map((mode) => `<option value="${mode}" ${phase.mixBlendMode === mode ? 'selected' : ''}>${mode}</option>`).join('')}
+      </select><small>Use <code>normal</code> to prevent Safari's default snapshot blending.</small></label>
       <label class="wide"><span>Clip path</span><input data-phase-field="clipPath" value="${escapeHtml(phase.clipPath)}" placeholder="Optional: inset(0 0 100% 0)"></label>
     </div>`;
     container.querySelectorAll('[data-phase-field]').forEach((input) => input.addEventListener('input', () => {
@@ -71,20 +75,20 @@
 
   const presets = {
     blurLift: {
-      old: {opacity:0,x:0,y:-18,scale:1,blur:10,duration:0.4,delay:0,easing:'cubic-bezier(0.4, 0, 1, 1)',origin:'center center',clipPath:''},
-      new: {opacity:0,x:0,y:18,scale:1,blur:10,duration:0.65,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:''}
+      old: {opacity:0,x:0,y:-18,scale:1,blur:10,duration:0.4,delay:0,easing:'cubic-bezier(0.4, 0, 1, 1)',origin:'center center',clipPath:'',mixBlendMode:''},
+      new: {opacity:0,x:0,y:18,scale:1,blur:10,duration:0.65,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:'',mixBlendMode:''}
     },
     fade: {
-      old: {opacity:0,x:0,y:0,scale:1,blur:0,duration:0.3,delay:0,easing:'ease-in',origin:'center center',clipPath:''},
-      new: {opacity:0,x:0,y:0,scale:1,blur:0,duration:0.45,delay:0,easing:'ease-out',origin:'center center',clipPath:''}
+      old: {opacity:0,x:0,y:0,scale:1,blur:0,duration:0.3,delay:0,easing:'ease-in',origin:'center center',clipPath:'',mixBlendMode:''},
+      new: {opacity:0,x:0,y:0,scale:1,blur:0,duration:0.45,delay:0,easing:'ease-out',origin:'center center',clipPath:'',mixBlendMode:''}
     },
     slide: {
-      old: {opacity:0,x:-30,y:0,scale:1,blur:0,duration:0.38,delay:0,easing:'cubic-bezier(0.4, 0, 1, 1)',origin:'center center',clipPath:''},
-      new: {opacity:0,x:30,y:0,scale:1,blur:0,duration:0.6,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:''}
+      old: {opacity:0,x:-30,y:0,scale:1,blur:0,duration:0.38,delay:0,easing:'cubic-bezier(0.4, 0, 1, 1)',origin:'center center',clipPath:'',mixBlendMode:'normal'},
+      new: {opacity:0,x:30,y:0,scale:1,blur:0,duration:0.6,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:'',mixBlendMode:'normal'}
     },
     zoom: {
-      old: {opacity:0,x:0,y:0,scale:0.985,blur:4,duration:0.38,delay:0,easing:'ease-in',origin:'center center',clipPath:''},
-      new: {opacity:0,x:0,y:0,scale:1.025,blur:4,duration:0.62,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:''}
+      old: {opacity:0,x:0,y:0,scale:0.985,blur:4,duration:0.38,delay:0,easing:'ease-in',origin:'center center',clipPath:'',mixBlendMode:''},
+      new: {opacity:0,x:0,y:0,scale:1.025,blur:4,duration:0.62,delay:0,easing:'cubic-bezier(0.16, 1, 0.3, 1)',origin:'center center',clipPath:'',mixBlendMode:''}
     }
   };
 
