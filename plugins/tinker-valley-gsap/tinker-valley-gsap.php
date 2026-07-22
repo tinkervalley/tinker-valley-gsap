@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.7.2
+ * Version: 0.7.3
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.7.2' );
+define( 'TV_GSAP_VERSION', '0.7.3' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -166,7 +166,7 @@ final class TV_GSAP_Animator {
 				<label data-hover-fallback><span><?php esc_html_e( 'Hover fallback', 'tv-gsap' ); ?></span><select data-path="trigger.hoverFallback">
 					<option value="none">Keep hover on all screens</option><option value="mobileDown">Use click/tap below 768px</option><option value="tabletDown">Use click/tap below 992px</option><option value="touch">Use click/tap on touch devices</option>
 				</select></label>
-				<label data-click-reverse><span><?php esc_html_e( 'Reverse selector', 'tv-gsap' ); ?></span><input data-path="trigger.reverseSelector" placeholder="For example: .menu-close"></label>
+				<label data-click-reverse><span><?php esc_html_e( 'Reverse selector', 'tv-gsap' ); ?></span><input data-path="trigger.reverseSelector" placeholder='For example: [data-menu-close="{trigger.menuOpen}"]'><small><?php esc_html_e( 'May use values from the main trigger, such as {trigger.menuOpen}.', 'tv-gsap' ); ?></small></label>
 				<label data-fouc-selector><span><?php esc_html_e( 'FOUC selector', 'tv-gsap' ); ?></span><input data-path="foucSelector" placeholder="Defaults to trigger selector"></label>
 				<label><span><?php esc_html_e( 'Timeline screen condition', 'tv-gsap' ); ?></span><select data-path="condition">
 					<option value="all">All screen sizes</option><option value="desktop">Desktop (992px+)</option><option value="aboveMobile">Larger than mobile landscape (768px+)</option><option value="tablet">Tablet portrait only (768–991px)</option><option value="tabletDown">Tablet portrait &amp; smaller (&lt;992px)</option><option value="mobileLandscape">Mobile landscape only (478–767px)</option><option value="mobileDown">Mobile landscape &amp; smaller (&lt;768px)</option><option value="mobilePortrait">Mobile portrait (&lt;478px)</option>
@@ -205,24 +205,69 @@ final class TV_GSAP_Animator {
 			<div data-step-list></div>
 			<input type="hidden" name="tv_gsap_config" data-config-input value="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<details class="tv-selector-help" open>
-				<summary><?php esc_html_e( 'How scopes and selectors work', 'tv-gsap' ); ?></summary>
+				<summary><?php esc_html_e( 'Selector reference and examples', 'tv-gsap' ); ?></summary>
 				<div class="tv-help-content">
-					<p>Enter one target per line using <code>scope | CSS selector</code>. Multiple lines are combined into one GSAP target array.</p>
-					<table><thead><tr><th>Scope</th><th>Starting point</th><th>Example</th></tr></thead><tbody>
-						<tr><td><code>document</code></td><td>The entire page</td><td><code>document | .site-menu</code></td></tr>
-						<tr><td><code>trigger</code></td><td>The bound trigger</td><td><code>trigger | &amp;</code> or <code>trigger | .icon</code></td></tr>
-						<tr><td><code>eventTarget</code></td><td>The event receiver</td><td><code>eventTarget | &amp;</code></td></tr>
-						<tr><td><code>children</code></td><td>Any trigger descendant</td><td><code>children | .card__image</code></td></tr>
-						<tr><td><code>directChildren</code></td><td>Immediate children</td><td><code>directChildren | .item</code></td></tr>
-						<tr><td><code>parent</code></td><td>Direct parent</td><td><code>parent | .card</code></td></tr>
-						<tr><td><code>closest</code></td><td>Trigger, then ancestors</td><td><code>closest | .menu-wrapper</code></td></tr>
-						<tr><td><code>siblings</code></td><td>Other elements under the same parent</td><td><code>siblings | .menu-item</code></td></tr>
+					<p><strong>Target format:</strong> enter one target per line using <code>scope | CSS selector</code>. Every line is resolved and combined into one flexible GSAP target array. A normal selector without a scope is treated as <code>document</code>.</p>
+					<pre>trigger | &amp;
+children | .card__icon
+closest | .card
+document | .site-decoration</pre>
+					<table><thead><tr><th>Scope</th><th>Where it starts</th><th>Examples</th></tr></thead><tbody>
+						<tr><td><code>document</code></td><td>The entire page. All matches are returned.</td><td><code>document | .site-menu</code><br><code>document | body &gt; *</code></td></tr>
+						<tr><td><code>trigger</code></td><td>The bound main trigger.</td><td><code>trigger | &amp;</code> selects the trigger itself.<br><code>trigger | .icon</code> selects matching descendants.</td></tr>
+						<tr><td><code>eventTarget</code></td><td>The element that received the event, falling back to the trigger.</td><td><code>eventTarget | &amp;</code><br><code>eventTarget | .label</code></td></tr>
+						<tr><td><code>children</code></td><td>Any depth below the trigger.</td><td><code>children | .card__image</code></td></tr>
+						<tr><td><code>directChildren</code></td><td>Immediate children only.</td><td><code>directChildren | .item</code></td></tr>
+						<tr><td><code>parent</code></td><td>The trigger's direct parent, only when it matches.</td><td><code>parent | .card</code></td></tr>
+						<tr><td><code>closest</code></td><td>The trigger itself, then its ancestors.</td><td><code>closest | .menu-wrapper</code></td></tr>
+						<tr><td><code>siblings</code></td><td>Matching elements under the same parent, excluding the trigger.</td><td><code>siblings | .menu-item</code></td></tr>
 					</tbody></table>
-					<h4>Dynamic selectors from trigger attributes</h4>
-					<p>For a trigger with <code>data-target-menu="main"</code>, target the matching menu with:</p>
+
+					<h4>The <code>&amp;</code> selector</h4>
+					<p><code>&amp;</code> means “use the scope element itself.” It is meaningful with <code>trigger</code> and <code>eventTarget</code>: <code>trigger | &amp;</code> animates the main trigger, while <code>eventTarget | &amp;</code> animates the element that received the event. With other scopes, use a CSS selector such as <code>*</code> or a class.</p>
+
+					<h4>Flexible selector arrays and exclusions</h4>
+					<p>Add as many target lines as needed. Duplicate elements are automatically removed. Add a third section to exclude matching elements from a line:</p>
+					<pre>siblings | .menu-item | exclude: .is-active
+document | .card | exclude: [aria-hidden="true"]</pre>
+
+					<h4>Dynamic selectors from the main trigger</h4>
+					<p>Dynamic values let one timeline work for many buttons, cards, or menus. A trigger with <code>data-target-menu="main"</code> exposes the camel-cased dataset property <code>targetMenu</code>. Use braces inside any target selector:</p>
 					<pre>document | .menu[data-menu="{trigger.targetMenu}"]</pre>
-					<p>The Bricksforge-style form also works: <code>document | .menu[data-menu="trigger.targetMenu"]</code>. Access any HTML attribute with <code>{trigger.attr:aria-controls}</code>. Enable <strong>Handle triggers separately</strong> when matching multiple triggers.</p>
-					<p>Exclude matches with a third section: <code>siblings | .menu-item | exclude: .is-active</code>.</p>
+					<p>The Bricksforge-style quoted form also works: <code>document | .menu[data-menu="trigger.targetMenu"]</code>. Hyphenated <code>data-*</code> names become camelCase: <code>data-menu-open</code> becomes <code>{trigger.menuOpen}</code>, and <code>data-card-id</code> becomes <code>{trigger.cardId}</code>.</p>
+					<p>Access any regular HTML attribute with <code>{trigger.attr:attribute-name}</code>. For example, <code>{trigger.attr:aria-controls}</code> or <code>{trigger.attr:href}</code>. Event receiver values use <code>{eventTarget.propertyName}</code> and <code>{eventTarget.attr:aria-controls}</code>.</p>
+					<div class="tv-help-note"><strong>Important:</strong> enable <em>Handle separately</em> when multiple triggers match and each trigger's attributes should resolve a different animation target. Each trigger then receives its own timeline and selector context.</div>
+
+					<h4>Reverse selector variables</h4>
+					<p>The <strong>Reverse selector</strong> is resolved from the same main trigger, so it can use all of the same <code>{trigger...}</code> variables. This is useful when each open button has a matching close or back button:</p>
+					<pre>Main trigger:    [data-menu-open]
+Animated target: document | [data-menu="{trigger.menuOpen}"]
+Reverse selector: [data-menu-close="{trigger.menuOpen}"]</pre>
+					<p>If the opener is <code>&lt;button data-menu-open="products"&gt;</code>, both selectors resolve with <code>products</code>. Braces are preferred, but <code>[data-menu-close="trigger.menuOpen"]</code> is also supported.</p>
+
+					<h4>Common recipes</h4>
+					<div class="tv-help-recipes">
+						<div><strong>Animate the clicked card</strong><pre>Trigger: .card
+Target: trigger | &amp;</pre></div>
+						<div><strong>Animate content inside each card</strong><pre>Trigger: .card
+Handle separately: on
+Target: children | .card__content</pre></div>
+						<div><strong>Animate a matching menu</strong><pre>Trigger: [data-menu-open]
+Handle separately: on
+Target: document | [data-menu="{trigger.menuOpen}"]
+Reverse: [data-menu-close="{trigger.menuOpen}"]</pre></div>
+						<div><strong>Animate the trigger's wrapper</strong><pre>Trigger: .button
+Target: closest | .card</pre></div>
+					</div>
+
+					<h4>Selector troubleshooting</h4>
+					<ul>
+						<li>Selectors must be valid CSS after dynamic variables are substituted.</li>
+						<li>Use browser DevTools to confirm the final class or attribute exists on the frontend.</li>
+						<li>Use <code>document</code> for elements elsewhere on the page; use local scopes for elements related to the trigger.</li>
+						<li>If repeated items all control the first result, turn on <strong>Handle separately</strong>.</li>
+						<li>Query-loop and load-more content is detected automatically after it is inserted.</li>
+					</ul>
 				</div>
 			</details>
 		</div>

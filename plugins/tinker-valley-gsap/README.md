@@ -1,6 +1,6 @@
 # Tinker Valley GSAP Animator
 
-Current version: 0.7.2
+Current version: 0.7.3
 
 A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.
 
@@ -52,6 +52,18 @@ Available scopes:
 - `siblings`: matching siblings other than the trigger
 
 When **Handle triggers separately** is enabled, every matching trigger receives its own timeline and local selector context.
+
+Dynamic trigger values work in both animation targets and the **Reverse selector**. For example, a trigger with `data-menu-open="products"` can use:
+
+```text
+document | [data-menu="{trigger.menuOpen}"]
+```
+
+and this reverse selector:
+
+```text
+[data-menu-close="{trigger.menuOpen}"]
+```
 
 ## Tween properties
 

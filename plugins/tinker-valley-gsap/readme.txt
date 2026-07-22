@@ -4,7 +4,7 @@ Tags: gsap, animation, bricks, scrolltrigger, splittext
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.7.2
+Stable tag: 0.7.3
 License: GPLv2 or later
 
 Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollTrigger and SplitText.
@@ -14,6 +14,11 @@ Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollT
 Upload and activate the plugin, then create and publish timelines under GSAP Timelines in wp-admin.
 
 == Changelog ==
+
+= 0.7.3 =
+* Add a comprehensive selector reference and practical recipes inside the timeline editor.
+* Document dynamic main-trigger variables in animated targets and reverse selectors.
+* Add contextual help beneath the Reverse selector field.
 
 = 0.7.2 =
 * Automatically include the selected SplitText animation target and mask in the split type.
