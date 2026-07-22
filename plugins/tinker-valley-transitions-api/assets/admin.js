@@ -39,7 +39,7 @@
     const phase = config[type] || (config[type] = {});
     const container = app.querySelector(`[data-phase="${type}"]`);
     container.innerHTML = `<div class="tvnta-phase-grid">${phaseFields.map(([key, label, step, min, max]) => `
-      <label><span>${label}</span><input type="number" data-phase-field="${key}" value="${escapeHtml(phase[key])}" step="${step}" ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''}></label>`).join('')}
+      <label><span>${label}</span><input type="number" data-phase-field="${key}" value="${escapeHtml(phase[key])}" step="any" ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''}></label>`).join('')}
       <label class="wide"><span>Easing</span><input data-phase-field="easing" value="${escapeHtml(phase.easing)}"><small>CSS easing such as <code>ease</code> or <code>cubic-bezier(0.16, 1, 0.3, 1)</code>.</small></label>
       <label><span>Transform origin</span><input data-phase-field="origin" value="${escapeHtml(phase.origin)}"></label>
       <label class="wide"><span>Clip path</span><input data-phase-field="clipPath" value="${escapeHtml(phase.clipPath)}" placeholder="Optional: inset(0 0 100% 0)"></label>

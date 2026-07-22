@@ -1,6 +1,6 @@
 # Tinker Valley Transitions API
 
-Current version: 0.1.3
+Current version: 0.1.4
 
 A native cross-document View Transitions companion for Tinker Valley's WordPress animation tools. It appears under **GSAP Timelines → Transitions API** and does not require GSAP on the frontend.
 

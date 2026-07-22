@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.3
+ * Version: 0.1.4
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.3' );
+define( 'TVNTA_VERSION', '0.1.4' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 

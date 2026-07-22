@@ -2,7 +2,7 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 
 Native cross-document View Transitions for WordPress and Bricks.
 
@@ -13,6 +13,10 @@ Create browser-native page transitions under GSAP Timelines > Transitions API. M
 Supported browsers animate eligible same-origin navigation. Unsupported browsers and ineligible navigation continue normally without animation.
 
 == Changelog ==
+
+= 0.1.4 =
+* Allow any valid numeric value in opacity, movement, scale, blur, duration, and delay fields.
+* Prevent browser step validation from rejecting values such as scale 1.1.
 
 = 0.1.3 =
 * Move outgoing and incoming snapshot blend controls into the always-visible main settings panel.
