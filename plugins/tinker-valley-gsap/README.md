@@ -1,6 +1,6 @@
 # Tinker Valley GSAP Animator
 
-Current version: 0.8.5
+Current version: 0.8.4
 
 A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.
 
@@ -18,7 +18,6 @@ A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows b
 - Automatic initialization for AJAX and query-loop content
 - `[tv_gsap_anchor]` shortcode and public JavaScript control API
 - Colored timeline labels with quick pill filters for organizing large animation libraries
-- Optional coordination with Tinker Valley Transitions API so load timelines begin after native page transitions
 
 ## Installation
 

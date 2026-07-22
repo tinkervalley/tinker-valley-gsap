@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.2
+ * Version: 0.1.1
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.2' );
+define( 'TVNTA_VERSION', '0.1.1' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -57,7 +57,6 @@ final class TV_Native_Transitions_API {
 			'options'   => array(
 				'reducedMotion' => true,
 				'skipTraverse'  => false,
-				'waitForGsap'   => true,
 				'criticalId'    => '',
 			),
 			'old'       => array(
@@ -112,7 +111,6 @@ final class TV_Native_Transitions_API {
 				<label><span>Screen condition</span><select data-path="condition"><option value="all">All screens</option><option value="desktop">Desktop (992px+)</option><option value="aboveMobile">Larger than mobile landscape (768px+)</option><option value="tabletDown">Tablet & smaller (&lt;992px)</option><option value="mobileDown">Mobile & smaller (&lt;768px)</option><option value="mobilePortrait">Mobile portrait (&lt;478px)</option></select></label>
 				<label class="check"><input type="checkbox" data-path="options.reducedMotion"> Disable for reduced motion</label>
 				<label class="check"><input type="checkbox" data-path="options.skipTraverse"> Skip browser Back/Forward transitions</label>
-				<label class="check"><input type="checkbox" data-path="options.waitForGsap"> Start GSAP load animations after this transition</label>
 				<label><span>Wait for element ID</span><input data-path="options.criticalId" placeholder="brx-content"><small>Optional ID without <code>#</code>. Keeps the old page visible until this element is parsed.</small></label>
 			</div>
 
@@ -139,7 +137,6 @@ final class TV_Native_Transitions_API {
 				<p>Each transition name must be unique on a page. For query-loop cards, apply <code>view-transition-name</code> directly in Bricks with a unique dynamic value such as <code>project-{post_id}</code>; this plugin’s static mapping is intended for one matching element per page.</p>
 				<h3>Browser behaviour</h3>
 				<p>Supported browsers animate normal same-origin navigation. External links, downloads, reloads, cross-origin redirects and unsupported browsers navigate normally without animation. The plugin does not delay or replace links and does not create an overlay.</p>
-				<p>Enable <strong>Start GSAP load animations after this transition</strong> to prevent Tinker Valley GSAP Animator load timelines from changing the destination while Safari is capturing it. For the cleanest handoff, also enable FOUC prevention on those load timelines.</p>
 			</div></details>
 			<input type="hidden" name="tvnta_config" data-output>
 		</div>

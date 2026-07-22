@@ -2,7 +2,7 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.1.2
+Stable tag: 0.1.1
 
 Native cross-document View Transitions for WordPress and Bricks.
 
@@ -13,10 +13,6 @@ Create browser-native page transitions under GSAP Timelines > Transitions API. M
 Supported browsers animate eligible same-origin navigation. Unsupported browsers and ineligible navigation continue normally without animation.
 
 == Changelog ==
-
-= 0.1.2 =
-* Add an option to start GSAP load animations after the native page transition finishes.
-* Publish an early completion promise so destination load timelines do not alter Safari's incoming snapshot.
 
 = 0.1.1 =
 * Use early root classes for transition selection instead of dynamically modified View Transition Types.
