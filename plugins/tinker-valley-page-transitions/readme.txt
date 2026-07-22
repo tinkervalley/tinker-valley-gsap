@@ -2,11 +2,15 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 
 GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 
 == Changelog ==
+= 0.4.1 =
+* Bridge no-overlay transitions with the outgoing page background color to prevent mobile white flashes.
+* Apply the bridge color in the destination head before its body is painted, then remove it when entry begins.
+
 = 0.4.0 =
 * Add one-click Blur + fade + lift, Simple fade, Fade + slide, and Overlay wipe presets.
 * Reorganize the editor around current-page exit and destination-page entry phases.

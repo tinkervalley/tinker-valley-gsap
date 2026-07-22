@@ -14,13 +14,13 @@
     (value === 'mobileDown' && matchMedia('(max-width:767px)').matches) ||
     (value === 'mobilePortrait' && matchMedia('(max-width:477px)').matches);
 
-  const themeColor = () => {
-    const meta = document.querySelector('meta[name="theme-color"]')?.content;
-    if (meta) return meta;
+  const pageColor = () => {
     const html = getComputedStyle(document.documentElement).backgroundColor;
     const body = getComputedStyle(document.body).backgroundColor;
-    return html && !html.includes('0)') ? html : body || '#ffffff';
+    const isOpaque = (color) => Boolean(color) && color !== 'transparent' && !/^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(color);
+    return isOpaque(html) ? html : isOpaque(body) ? body : '#ffffff';
   };
+  const themeColor = () => document.querySelector('meta[name="theme-color"]')?.content || pageColor();
   const releaseThemeColor = () => {
     window.__tvptThemeObserver?.disconnect();
     window.__tvptThemeObserver = null;
@@ -32,6 +32,7 @@
   };
   const clearEntryGuard = () => {
     document.documentElement.classList.remove('tvpt-entering', 'tvpt-has-cover');
+    document.documentElement.style.removeProperty('--tvpt-entry-color');
   };
   const overlay = (config) => {
     let element = document.querySelector('.tvpt-overlay');
@@ -94,7 +95,7 @@
     const nativeSupported = config.native?.enabled && CSS.supports?.('view-transition-name: tvpt-test') && 'onpageswap' in window && 'onpagereveal' in window;
     if (nativeSupported) {
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,native:true,nativeDuration:Number(config.native.duration)||0.8,nativeEasing:config.native.easing||'cubic-bezier(.16,1,.3,1)',cover:false,themeColor:themeColor(),time:Date.now()}));
+        sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,native:true,nativeDuration:Number(config.native.duration)||0.8,nativeEasing:config.native.easing||'cubic-bezier(.16,1,.3,1)',cover:false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
       } catch (_) {}
       document.documentElement.style.setProperty('--tvpt-native-duration', `${Number(config.native.duration) || 0.8}s`);
       document.documentElement.style.setProperty('--tvpt-native-easing', config.native.easing || 'cubic-bezier(.16,1,.3,1)');
@@ -106,7 +107,7 @@
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: link, overlay: transitionOverlay};
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',themeColor:themeColor(),time:Date.now()}));
+      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
     } catch (_) {}
     const navigate = () => location.assign(link.href);
     const timer = setTimeout(navigate, Number(config.navigation?.timeout) || 2500);
