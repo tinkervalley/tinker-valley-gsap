@@ -1,5 +1,9 @@
 # Tinker Valley GSAP Plugins
 
+## Codex plugin
+
+The repository includes `codex-plugins/website-to-gsap-import`, a Codex plugin that inspects a live website's rendered design and markup, selects durable animation hooks, and creates validated single-timeline JSON imports for Tinker Valley GSAP Animator.
+
 WordPress animation tools by Tinker Valley, maintained together in one repository.
 
 ## Plugins

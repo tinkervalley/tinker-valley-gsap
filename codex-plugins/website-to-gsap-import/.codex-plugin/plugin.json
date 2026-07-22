@@ -1,0 +1,24 @@
+{
+  "name": "website-to-gsap-import",
+  "version": "1.0.0",
+  "description": "Inspect a website's markup and visual design, then create validated Tinker Valley GSAP Animator timeline imports.",
+  "author": {
+    "name": "Tinker Valley"
+  },
+  "keywords": ["gsap", "wordpress", "animation", "website", "tinker-valley"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Website to GSAP Import",
+    "shortDescription": "Turn a live website into GSAP timeline imports.",
+    "longDescription": "Examines a live page's rendered design and markup, selects durable animation hooks, and creates strict single-timeline JSON imports for Tinker Valley GSAP Animator.",
+    "developerName": "Tinker Valley",
+    "category": "Developer Tools",
+    "capabilities": ["Browser", "Write"],
+    "defaultPrompt": [
+      "Create GSAP imports for this website URL.",
+      "Inspect this page and animate its hero.",
+      "Create a scroll animation import from this URL."
+    ],
+    "brandColor": "#16A085"
+  }
+}
