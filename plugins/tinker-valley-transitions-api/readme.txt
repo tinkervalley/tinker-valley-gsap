@@ -1,0 +1,24 @@
+=== Tinker Valley Transitions API ===
+Contributors: tinkervalley
+Requires at least: 6.2
+Requires PHP: 7.4
+Stable tag: 0.1.0
+
+Native cross-document View Transitions for WordPress and Bricks.
+
+== Description ==
+
+Create browser-native page transitions under GSAP Timelines > Transitions API. Match links by selector, destination and screen size; customize outgoing and incoming page snapshots; and map shared elements without intercepting normal navigation.
+
+Supported browsers animate eligible same-origin navigation. Unsupported browsers and ineligible navigation continue normally without animation.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial release.
+* Add blur, fade, slide, and zoom presets.
+* Configure opacity, movement, scale, blur, duration, delay, easing, transform origin, and clip path for old and new snapshots.
+* Match transitions by link selector, excluded selectors, destination URL, and Bricks-style screen conditions.
+* Add shared-element selector and transition-name mappings.
+* Support reduced-motion and optional Back/Forward exclusions.
+* Optionally wait for a critical destination element using render blocking.
