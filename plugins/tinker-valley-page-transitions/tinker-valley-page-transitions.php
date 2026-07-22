@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.3.0' );
+define( 'TVPT_VERSION', '0.4.0' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -50,16 +50,15 @@ final class TV_Page_Transitions {
 		return array(
 			'enabled' => true, 'condition' => 'all',
 			'links' => array( 'selector' => 'a[href]', 'exclude' => '.no-transition, [download], [target="_blank"]', 'destination' => '', 'sameOrigin' => true ),
-			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true ),
+			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true ),
 			'native' => array( 'enabled' => false, 'duration' => 0.8, 'easing' => 'cubic-bezier(0.16, 1, 0.3, 1)' ),
-			'overlay' => array( 'enabled' => true, 'color' => '#111111', 'className' => 'tvpt-overlay' ),
+			'overlay' => array( 'enabled' => false, 'color' => '#111111', 'className' => 'tvpt-overlay' ),
+			'pageTarget' => 'document | body > *',
 			'exit' => array(
-				array( 'name' => 'Fade current page', 'method' => 'to', 'target' => 'document | body > *', 'excludeOverlay' => true, 'position' => 0, 'vars' => array( 'opacity' => 0, 'duration' => 0.35, 'ease' => 'power2.in' ) ),
-				array( 'name' => 'Reveal overlay', 'method' => 'fromTo', 'target' => 'overlay | &', 'position' => 0, 'fromVars' => array( 'scaleY' => 0, 'transformOrigin' => 'bottom' ), 'vars' => array( 'scaleY' => 1, 'duration' => 0.45, 'ease' => 'power3.inOut' ) ),
+				array( 'name' => 'Blur, fade and lift current page', 'method' => 'to', 'target' => 'document | body > *', 'excludeOverlay' => true, 'position' => 0, 'vars' => array( 'filter' => 'blur(12px)', 'autoAlpha' => 0, 'y' => -24, 'duration' => 0.45, 'ease' => 'power2.in' ) ),
 			),
 			'enter' => array(
-				array( 'name' => 'Reveal new page', 'method' => 'fromTo', 'target' => 'document | body > *', 'excludeOverlay' => true, 'position' => 0, 'fromVars' => array( 'opacity' => 0 ), 'vars' => array( 'opacity' => 1, 'duration' => 0.4, 'ease' => 'power2.out' ) ),
-				array( 'name' => 'Remove overlay', 'method' => 'to', 'target' => 'overlay | &', 'position' => 0, 'vars' => array( 'scaleY' => 0, 'transformOrigin' => 'top', 'duration' => 0.55, 'ease' => 'power3.inOut' ) ),
+				array( 'name' => 'Unblur, fade and lift new page', 'method' => 'fromTo', 'target' => 'document | body > *', 'excludeOverlay' => true, 'position' => 0, 'fromVars' => array( 'filter' => 'blur(12px)', 'autoAlpha' => 0, 'y' => 24 ), 'vars' => array( 'filter' => 'blur(0px)', 'autoAlpha' => 1, 'y' => 0, 'duration' => 0.65, 'ease' => 'expo.out', 'clearProps' => 'filter,opacity,visibility,transform' ) ),
 			),
 		);
 	}
@@ -74,28 +73,47 @@ final class TV_Page_Transitions {
 		foreach ( array( 'links', 'navigation', 'native', 'overlay' ) as $section ) {
 			$config[ $section ] = wp_parse_args( isset( $config[ $section ] ) && is_array( $config[ $section ] ) ? $config[ $section ] : array(), $defaults[ $section ] );
 		}
+		// Preserve the previous DOM-ready entry timing for transitions saved before 0.4.0.
+		if ( is_array( $stored ) && ( ! isset( $stored['navigation'] ) || ! is_array( $stored['navigation'] ) || ! array_key_exists( 'waitForLoad', $stored['navigation'] ) ) ) $config['navigation']['waitForLoad'] = false;
 		// Animation lists are ordered numeric arrays. Never merge them with defaults.
 		if ( is_array( $stored ) && array_key_exists( 'exit', $stored ) ) $config['exit'] = is_array( $stored['exit'] ) ? $stored['exit'] : array();
 		if ( is_array( $stored ) && array_key_exists( 'enter', $stored ) ) $config['enter'] = is_array( $stored['enter'] ) ? $stored['enter'] : array();
 		?>
 		<div id="tvpt-app" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+			<section class="tvpt-quick-setup">
+				<div><h2><?php esc_html_e( 'Quick setup', 'tvpt' ); ?></h2><p><?php esc_html_e( 'Choose a complete transition, then fine-tune its animations below. Applying a preset replaces the current exit and entry animation lists.', 'tvpt' ); ?></p></div>
+				<label><span><?php esc_html_e( 'Page content target', 'tvpt' ); ?></span><input data-path="pageTarget" placeholder="document | body > *"><small><?php esc_html_e( 'Use document | #brx-content to animate only the Bricks content wrapper.', 'tvpt' ); ?></small></label>
+				<div class="tvpt-presets">
+					<button type="button" class="button button-primary" data-preset="blur"><?php esc_html_e( 'Blur + fade + lift', 'tvpt' ); ?></button>
+					<button type="button" class="button" data-preset="fade"><?php esc_html_e( 'Simple fade', 'tvpt' ); ?></button>
+					<button type="button" class="button" data-preset="slide"><?php esc_html_e( 'Fade + slide', 'tvpt' ); ?></button>
+					<button type="button" class="button" data-preset="overlay"><?php esc_html_e( 'Overlay wipe', 'tvpt' ); ?></button>
+				</div>
+			</section>
 			<div class="tvpt-grid">
 				<label><span>Link selector</span><input data-path="links.selector"></label>
 				<label><span>Exclude selectors</span><input data-path="links.exclude"></label>
 				<label><span>Destination URL contains</span><input data-path="links.destination" placeholder="Optional: /projects/"></label>
 				<label><span>Screen condition</span><select data-path="condition"><option value="all">All screens</option><option value="desktop">Desktop (992px+)</option><option value="aboveMobile">Larger than mobile landscape (768px+)</option><option value="tabletDown">Tablet & smaller (&lt;992px)</option><option value="mobileDown">Mobile & smaller (&lt;768px)</option><option value="mobilePortrait">Mobile portrait (&lt;478px)</option></select></label>
 				<label class="check"><input type="checkbox" data-path="links.sameOrigin"> Same-origin links only</label>
-				<label class="check"><input type="checkbox" data-path="overlay.enabled"> Use transition overlay</label>
-				<label><span>Overlay color</span><input type="color" data-path="overlay.color"></label>
-				<label><span>Safety timeout (ms)</span><input type="number" data-path="navigation.timeout"></label>
-				<label class="check"><input type="checkbox" data-path="native.enabled"> Enable native shared-element transitions</label>
-				<label><span>Native duration (seconds)</span><input type="number" min="0" step="0.05" data-path="native.duration"></label>
-				<label><span>Native easing</span><input data-path="native.easing"></label>
+				<label class="check"><input type="checkbox" data-path="navigation.scrollTop"> Scroll new page to top</label>
+				<label class="check"><input type="checkbox" data-path="navigation.waitForLoad"> Wait for full page load before entry</label>
 			</div>
-			<div class="tvpt-note"><strong>Targets:</strong> <code>clicked | &amp;</code>, <code>trigger | .child</code>, <code>document | .selector</code>, or <code>overlay | &amp;</code>. Properties use one <code>name: value</code> per line.</div>
+			<details class="tvpt-advanced">
+				<summary><?php esc_html_e( 'Overlay, native transitions, and safety options', 'tvpt' ); ?></summary>
+				<div class="tvpt-grid">
+					<label class="check"><input type="checkbox" data-path="overlay.enabled"> Use transition overlay</label>
+					<label data-overlay-only><span>Overlay color</span><input type="color" data-path="overlay.color"></label>
+					<label><span>Safety timeout (ms)</span><input type="number" step="any" data-path="navigation.timeout"></label>
+					<label class="check"><input type="checkbox" data-path="native.enabled"> Enable native shared-element transitions</label>
+					<label><span>Native duration (seconds)</span><input type="number" step="any" data-path="native.duration"></label>
+					<label><span>Native easing</span><input data-path="native.easing"></label>
+				</div>
+			</details>
+			<div class="tvpt-note"><strong>How it flows:</strong> current-page exit animations finish, the link is followed, then destination-page entry animations run. Targets use <code>document | .selector</code>, <code>clicked | &amp;</code>, <code>trigger | .child</code>, or—when enabled—<code>overlay | &amp;</code>.</div>
 			<div class="tvpt-columns">
-				<section><div class="heading"><h3>Exit animations</h3><button type="button" class="button" data-add="exit">+ Add animation</button></div><div data-list="exit"></div></section>
-				<section><div class="heading"><h3>Entry animations</h3><button type="button" class="button" data-add="enter">+ Add animation</button></div><div data-list="enter"></div></section>
+				<section><div class="heading"><div><h3>1. Current page exits</h3><p>Runs after the click and before navigation.</p></div><button type="button" class="button" data-add="exit">+ Add animation</button></div><div data-list="exit"></div></section>
+				<section><div class="heading"><div><h3>2. New page enters</h3><p>Runs after the destination is ready.</p></div><button type="button" class="button" data-add="enter">+ Add animation</button></div><div data-list="enter"></div></section>
 			</div>
 			<details class="tvpt-guide" open><summary>How to build a page transition</summary><div>
 				<h3>1. Choose which links use this transition</h3>
@@ -163,8 +181,8 @@ ease: power3.inOut</pre>
 		$native_enabled = false;
 		foreach ( $this->published_configs() as $config ) { if ( ! empty( $config['native']['enabled'] ) ) { $native_enabled = true; break; } }
 		$native_css = $native_enabled ? '@view-transition{navigation:auto}::view-transition-group(*){animation-duration:var(--tvpt-native-duration,.8s);animation-timing-function:var(--tvpt-native-easing,cubic-bezier(.16,1,.3,1))}' : '';
-		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-entering::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '<script>try{var s=JSON.parse(sessionStorage.getItem("tvpt:navigation")||"null");if(s&&s.cover){document.documentElement.style.setProperty("--tvpt-entry-color",s.color||"#111");document.documentElement.classList.add("tvpt-entering")}if(s&&s.native){document.documentElement.style.setProperty("--tvpt-native-duration",(s.nativeDuration||.8)+"s");document.documentElement.style.setProperty("--tvpt-native-easing",s.nativeEasing||"cubic-bezier(.16,1,.3,1)")}if(s&&s.themeColor){var lock=function(m){if(m&&m.name==="theme-color"&&!m.hasAttribute("data-tvpt-theme-lock")){m.setAttribute("data-tvpt-original-theme",m.content||"");m.content=s.themeColor}};document.querySelectorAll("meta[name=theme-color]").forEach(lock);var own=document.createElement("meta");own.name="theme-color";own.content=s.themeColor;own.setAttribute("data-tvpt-theme-lock","1");document.head.appendChild(own);window.__tvptThemeObserver=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===1&&n.matches&&n.matches("meta[name=theme-color]"))lock(n)})})});window.__tvptThemeObserver.observe(document.head,{childList:true})}}catch(e){}</script>';
+		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-entering:not(.tvpt-has-cover) body{visibility:hidden}html.tvpt-entering.tvpt-has-cover::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<script>try{var s=JSON.parse(sessionStorage.getItem("tvpt:navigation")||"null");if(s&&!s.native){document.documentElement.classList.add("tvpt-entering");if(s.cover){document.documentElement.style.setProperty("--tvpt-entry-color",s.color||"#111");document.documentElement.classList.add("tvpt-has-cover")}}if(s&&s.native){document.documentElement.style.setProperty("--tvpt-native-duration",(s.nativeDuration||.8)+"s");document.documentElement.style.setProperty("--tvpt-native-easing",s.nativeEasing||"cubic-bezier(.16,1,.3,1)")}if(s&&s.themeColor){var lock=function(m){if(m&&m.name==="theme-color"&&!m.hasAttribute("data-tvpt-theme-lock")){m.setAttribute("data-tvpt-original-theme",m.content||"");m.content=s.themeColor}};document.querySelectorAll("meta[name=theme-color]").forEach(lock);var own=document.createElement("meta");own.name="theme-color";own.content=s.themeColor;own.setAttribute("data-tvpt-theme-lock","1");document.head.appendChild(own);window.__tvptThemeObserver=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===1&&n.matches&&n.matches("meta[name=theme-color]"))lock(n)})})});window.__tvptThemeObserver.observe(document.head,{childList:true})}}catch(e){}</script>';
 	}
 }
 

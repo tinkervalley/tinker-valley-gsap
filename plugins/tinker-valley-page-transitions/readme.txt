@@ -2,11 +2,19 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 
 GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 
 == Changelog ==
+= 0.4.0 =
+* Add one-click Blur + fade + lift, Simple fade, Fade + slide, and Overlay wipe presets.
+* Reorganize the editor around current-page exit and destination-page entry phases.
+* Move overlay, native transition, and safety controls into an advanced section.
+* Add a configurable page-content target used by quick presets.
+* Optionally wait for the destination window load event before starting entry animations.
+* Prevent destination content flashes for transitions that do not use an overlay.
+
 = 0.3.0 =
 * Add optional native cross-document shared-element transitions.
 * Support directly assigned, matching view-transition-name CSS properties.
