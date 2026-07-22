@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Transitions API
  * Description: Native cross-document View Transitions for WordPress and Bricks.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -10,7 +10,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVNTA_VERSION', '0.1.0' );
+define( 'TVNTA_VERSION', '0.1.1' );
 define( 'TVNTA_FILE', __FILE__ );
 define( 'TVNTA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -226,7 +226,7 @@ final class TV_Native_Transitions_API {
 			$new_key = $type . '-new';
 			$css .= '@keyframes ' . $old_key . '{from{' . $old['from'] . '}to{' . $old['to'] . '}}';
 			$css .= '@keyframes ' . $new_key . '{from{' . $new['from'] . '}to{' . $new['to'] . '}}';
-			$prefix = ':root:active-view-transition-type(' . $type . ')';
+			$prefix = 'html.tvnta-transition-' . absint( $config['id'] );
 			$css .= $prefix . '::view-transition-old(root){animation:' . $old['duration'] . 's ' . $old['easing'] . ' ' . $old['delay'] . 's both ' . $old_key . ';transform-origin:' . $old['origin'] . '}';
 			$css .= $prefix . '::view-transition-new(root){animation:' . $new['duration'] . 's ' . $new['easing'] . ' ' . $new['delay'] . 's both ' . $new_key . ';transform-origin:' . $new['origin'] . '}';
 			$shared_duration = max( $old['duration'] + $old['delay'], $new['duration'] + $new['delay'] );

@@ -7,6 +7,24 @@
   let selected = null;
   let currentConfig = null;
 
+  const readState = () => {
+    try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return null; }
+  };
+  const className = (config) => `tvnta-transition-${config.id}`;
+  const applyClass = (config) => {
+    Array.from(document.documentElement.classList).forEach((name) => {
+      if (name.startsWith('tvnta-transition-')) document.documentElement.classList.remove(name);
+    });
+    if (config) document.documentElement.classList.add(className(config));
+  };
+
+  // Run during head parsing so the destination has its animation selector before first paint.
+  const initialState = readState();
+  if (initialState && Date.now() - Number(initialState.time || 0) <= 30000) {
+    currentConfig = configs.find((item) => String(item.id) === String(initialState.id)) || null;
+    applyClass(currentConfig);
+  }
+
   const conditionMatches = (value) => !value || value === 'all' ||
     (value === 'desktop' && matchMedia('(min-width:992px)').matches) ||
     (value === 'aboveMobile' && matchMedia('(min-width:768px)').matches) ||
@@ -29,6 +47,7 @@
 
   function saveSelection(config, url) {
     selected = config;
+    applyClass(config);
     try {
       sessionStorage.setItem(KEY, JSON.stringify({id:config.id, type:config.type, url, time:Date.now()}));
     } catch (_) {}
@@ -58,22 +77,20 @@
       event.viewTransition.skipTransition();
       return;
     }
-    event.viewTransition.types?.add(config.type);
   });
 
   window.addEventListener('pagereveal', (event) => {
-    let state = null;
-    try { state = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) {}
+    const state = readState();
     try { sessionStorage.removeItem(KEY); } catch (_) {}
     if (!event.viewTransition || !state || Date.now() - Number(state.time || 0) > 30000) return;
     const config = configs.find((item) => String(item.id) === String(state.id));
     if (!config) return;
     currentConfig = config;
+    applyClass(config);
     if (config.options?.reducedMotion !== false && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       event.viewTransition.skipTransition();
       return;
     }
-    event.viewTransition.types?.add(config.type);
   });
 
   window.addEventListener('pageshow', (event) => {
