@@ -1,10 +1,12 @@
 # Tinker Valley Transitions API
 
-Current version: 0.1.1
+Current version: 0.1.2
 
 A native cross-document View Transitions companion for Tinker Valley's WordPress animation tools. It appears under **GSAP Timelines → Transitions API** and does not require GSAP on the frontend.
 
 The plugin uses `@view-transition { navigation: auto; }`, early document classes, `pageswap`, and `pagereveal`. It never prevents a normal link click. Browsers without cross-document View Transitions simply navigate without animation.
+
+The optional GSAP coordination setting publishes `window.TVNativeTransitionFinished` during destination head parsing. Tinker Valley GSAP Animator uses it to construct load-triggered timelines only after the native transition settles.
 
 ## Shared elements
 

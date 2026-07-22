@@ -15,6 +15,7 @@
   let mutationObserver = null;
   let scanTimer = null;
   let rebuilding = false;
+  let initVersion = 0;
   const configs = Array.isArray(window.TVGSAP_CONFIG) ? window.TVGSAP_CONFIG : [];
   const scopes = new Set(['document', 'trigger', 'eventTarget', 'children', 'directChildren', 'parent', 'closest', 'siblings']);
 
@@ -252,13 +253,29 @@
     });
   }
 
-  function init() {
+  function finishLoadRegistration(loadConfigs, version) {
+    if (version !== initVersion) return;
     // Reveal guarded roots and create GSAP's immediateRender states in the same task,
-    // before the browser has an opportunity to paint the unanimated state.
+    // after the native destination snapshot has finished when coordination is active.
     document.documentElement.classList.remove('tv-gsap-loading');
-    configs.filter((config) => config && config.enabled !== false).forEach(register);
-    startObserver();
+    loadConfigs.forEach(register);
+    if (ScrollTrigger) ScrollTrigger.refresh();
     document.dispatchEvent(new CustomEvent('tv-gsap:ready', {detail: {registry}}));
+  }
+
+  function init() {
+    const version = ++initVersion;
+    const enabled = configs.filter((config) => config && config.enabled !== false);
+    const loadConfigs = enabled.filter((config) => config.trigger?.type === 'load');
+    enabled.filter((config) => config.trigger?.type !== 'load').forEach(register);
+    startObserver();
+    const nativeWait = window.TVNativeTransitionWaitingForGSAP && window.TVNativeTransitionFinished;
+    if (loadConfigs.length && nativeWait && typeof nativeWait.then === 'function') {
+      Promise.resolve(nativeWait).then(
+        () => finishLoadRegistration(loadConfigs, version),
+        () => finishLoadRegistration(loadConfigs, version)
+      );
+    } else finishLoadRegistration(loadConfigs, version);
   }
 
   function nodeContainsTrigger(node) {
@@ -301,6 +318,7 @@
       });
     },
     destroy() {
+      initVersion += 1;
       mutationObserver?.disconnect();
       mutationObserver = null;
       window.clearTimeout(scanTimer);

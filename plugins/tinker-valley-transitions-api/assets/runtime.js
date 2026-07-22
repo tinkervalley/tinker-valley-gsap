@@ -6,6 +6,8 @@
   const KEY = 'tvnta:navigation';
   let selected = null;
   let currentConfig = null;
+  let resolveGsapWait = null;
+  let gsapWaitTimer = null;
 
   const readState = () => {
     try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return null; }
@@ -23,6 +25,21 @@
   if (initialState && Date.now() - Number(initialState.time || 0) <= 30000) {
     currentConfig = configs.find((item) => String(item.id) === String(initialState.id)) || null;
     applyClass(currentConfig);
+    if (currentConfig?.options?.waitForGsap !== false) {
+      window.TVNativeTransitionFinished = new Promise((resolve) => { resolveGsapWait = resolve; });
+      window.TVNativeTransitionWaitingForGSAP = true;
+      const oldTime = Number(currentConfig.old?.duration || 0) + Number(currentConfig.old?.delay || 0);
+      const newTime = Number(currentConfig.new?.duration || 0) + Number(currentConfig.new?.delay || 0);
+      gsapWaitTimer = window.setTimeout(() => resolveGsapTransition(), Math.max(oldTime, newTime) * 1000 + 2000);
+    }
+  }
+
+  function resolveGsapTransition() {
+    window.clearTimeout(gsapWaitTimer);
+    gsapWaitTimer = null;
+    if (resolveGsapWait) resolveGsapWait();
+    resolveGsapWait = null;
+    window.TVNativeTransitionWaitingForGSAP = false;
   }
 
   const conditionMatches = (value) => !value || value === 'all' ||
@@ -82,20 +99,27 @@
   window.addEventListener('pagereveal', (event) => {
     const state = readState();
     try { sessionStorage.removeItem(KEY); } catch (_) {}
-    if (!event.viewTransition || !state || Date.now() - Number(state.time || 0) > 30000) return;
+    if (!event.viewTransition || !state || Date.now() - Number(state.time || 0) > 30000) {
+      resolveGsapTransition();
+      return;
+    }
     const config = configs.find((item) => String(item.id) === String(state.id));
-    if (!config) return;
+    if (!config) {
+      resolveGsapTransition();
+      return;
+    }
     currentConfig = config;
     applyClass(config);
     if (config.options?.reducedMotion !== false && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       event.viewTransition.skipTransition();
-      return;
     }
+    event.viewTransition.finished.then(resolveGsapTransition, resolveGsapTransition);
   });
 
   window.addEventListener('pageshow', (event) => {
     selected = null;
     if (event.persisted) try { sessionStorage.removeItem(KEY); } catch (_) {}
+    if (event.persisted) resolveGsapTransition();
   });
 
   window.TVNativeTransitions = {
