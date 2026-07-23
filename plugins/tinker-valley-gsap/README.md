@@ -1,5 +1,17 @@
 # Tinker Valley GSAP Animator
 
+## Updates and releases
+
+Tags matching `gsap-v{version}` automatically create a GitHub release containing an installable `tinker-valley-gsap.zip`. The tag version must match `TV_GSAP_VERSION`.
+
+The WordPress Plugins screen includes a **Check for updates** action. Because the repository is private, automatic update checks and downloads require a read-only token in `wp-config.php`:
+
+```php
+define( 'TV_GITHUB_TOKEN', 'github_pat_your_read_only_token' );
+```
+
+The same token is shared with other Tinker Valley plugins released from this repository.
+
 Current version: 0.8.4
 
 A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.

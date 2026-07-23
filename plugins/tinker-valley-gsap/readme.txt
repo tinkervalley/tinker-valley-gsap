@@ -4,7 +4,7 @@ Tags: gsap, animation, bricks, scrolltrigger, splittext
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.8.4
+Stable tag: 0.8.5
 License: GPLv2 or later
 
 Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollTrigger and SplitText.
@@ -14,6 +14,10 @@ Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollT
 Upload and activate the plugin, then create and publish timelines under GSAP Timelines in wp-admin.
 
 == Changelog ==
+
+= 0.8.5 =
+* Add tagged GitHub releases and automatic update checks.
+* Add a Check for updates action to the WordPress Plugins screen.
 
 = 0.8.4 =
 * Assign one or more existing colored labels to each timeline during the pre-import review.
