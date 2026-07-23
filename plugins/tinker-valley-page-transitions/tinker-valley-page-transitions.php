@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.6
+ * Version: 0.4.7
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.6' );
+define( 'TVPT_VERSION', '0.4.7' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -122,7 +122,7 @@ final class TV_Page_Transitions {
 				<h3>1. Choose which links use this transition</h3>
 				<p><strong>Link selector</strong> accepts CSS such as <code>a[href]</code>, <code>.project-card a</code>, or <code>[data-page-transition]</code>. Use <strong>Destination URL contains</strong> to restrict matching URLs. Add <code>.no-transition</code> to any link that should navigate normally.</p>
 				<h3>2. Choose an animation target</h3>
-				<p>Enable <strong>Use custom fade background</strong> to set the actual page body to the chosen color during the exit and loading gap. On the destination, GSAP animates the body from that color back to its normal background over the same duration as the entrance timeline. This works well with targets such as <code>document | #brx-content, #brx-header, #brx-footer</code>.</p>
+				<p>Enable <strong>Use custom fade background</strong> to add an automatic body-background animation to both timelines. On exit, GSAP animates the body to the chosen color using the exit duration and ease. On entrance, it animates from that color back to the destination background using the entrance duration and ease. Both background animations begin at timeline position <code>0</code>. This works well with targets such as <code>document | #brx-content, #brx-header, #brx-footer</code>.</p>
 				<table><thead><tr><th>Target</th><th>Meaning</th></tr></thead><tbody>
 					<tr><td><code>clicked | &amp;</code></td><td>The link or card that was clicked.</td></tr>
 					<tr><td><code>trigger | .image</code></td><td>An element inside the clicked link.</td></tr>

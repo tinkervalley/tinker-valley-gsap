@@ -46,14 +46,17 @@
   const customTransitionColor = (config) => config.navigation?.transitionBackground
     ? (config.navigation?.backgroundColor || '#111111')
     : '';
-  const applyTransitionBackground = (config) => {
+  const addExitBackgroundAnimation = (timeline, config) => {
     const color = customTransitionColor(config);
-    if (!color) return '';
+    if (!color) return;
     originalBodyBackground = document.body.style.backgroundColor;
-    document.body.style.backgroundColor = color;
-    document.documentElement.style.setProperty('--tvpt-transition-color', color);
-    document.documentElement.classList.add('tvpt-transition-background');
-    return color;
+    const exitDuration = timeline.duration();
+    const exitEase = config.exit?.[0]?.vars?.ease || 'power1.inOut';
+    if (exitDuration > 0) {
+      timeline.to(document.body, {backgroundColor: color, duration: exitDuration, ease: exitEase}, 0);
+    } else {
+      gsap.set(document.body, {backgroundColor: color});
+    }
   };
   const restoreSourceBodyBackground = () => {
     if (originalBodyBackground === null) return;
@@ -132,7 +135,7 @@
     navigating = true;
     const outgoingPageColor = pageColor();
     const outgoingThemeColor = themeColor();
-    const transitionColor = applyTransitionBackground(config);
+    const transitionColor = customTransitionColor(config);
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: link, overlay: transitionOverlay};
     try {
@@ -142,6 +145,7 @@
     const timer = setTimeout(navigate, Number(config.navigation?.timeout) || 2500);
     const timeline = activeExitTimeline = gsap.timeline({onComplete: () => { clearTimeout(timer); navigate(); }});
     (config.exit || []).forEach((animation) => add(timeline, animation, context));
+    addExitBackgroundAnimation(timeline, config);
     if (!timeline.duration()) { clearTimeout(timer); navigate(); }
   }, {capture: true});
 
