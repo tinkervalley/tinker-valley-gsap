@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.7
+ * Version: 0.4.8
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.7' );
+define( 'TVPT_VERSION', '0.4.8' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -50,7 +50,11 @@ final class TV_Page_Transitions {
 		return array(
 			'enabled' => true, 'condition' => 'all',
 			'links' => array( 'selector' => 'a[href]', 'exclude' => '.no-transition, [download], [target="_blank"]', 'destination' => '', 'sameOrigin' => true ),
-			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true, 'bridgeBackground' => true, 'transitionBackground' => false, 'backgroundColor' => '#111111' ),
+			'navigation' => array(
+				'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true, 'bridgeBackground' => true,
+				'transitionBackground' => false, 'backgroundColor' => '#111111',
+				'backgroundExitEase' => 'expo.out', 'backgroundExitDuration' => 100,
+			),
 			'native' => array( 'enabled' => false, 'duration' => 0.8, 'easing' => 'cubic-bezier(0.16, 1, 0.3, 1)' ),
 			'overlay' => array( 'enabled' => false, 'color' => '#111111', 'className' => 'tvpt-overlay' ),
 			'pageTarget' => 'document | body > *',
@@ -101,6 +105,8 @@ final class TV_Page_Transitions {
 				<label class="check"><input type="checkbox" data-path="navigation.bridgeBackground"> Bridge background color between pages</label>
 				<label class="check"><input type="checkbox" data-path="navigation.transitionBackground"> Use custom fade background</label>
 				<label><span>Fade background color</span><input type="color" data-path="navigation.backgroundColor"><small>Shown behind targets such as <code>#brx-content</code>, <code>#brx-header</code>, and <code>#brx-footer</code>.</small></label>
+				<label><span>Exit background ease</span><input data-path="navigation.backgroundExitEase" placeholder="expo.out"><small><code>expo.out</code> reaches the chosen color early and prevents the original background peeking through.</small></label>
+				<label><span>Exit background duration (%)</span><input type="number" min="1" max="100" step="1" data-path="navigation.backgroundExitDuration"><small><code>100</code> matches the exit timeline. Try <code>40</code> to finish the color change sooner.</small></label>
 			</div>
 			<details class="tvpt-advanced">
 				<summary><?php esc_html_e( 'Overlay, native transitions, and safety options', 'tvpt' ); ?></summary>
@@ -122,7 +128,7 @@ final class TV_Page_Transitions {
 				<h3>1. Choose which links use this transition</h3>
 				<p><strong>Link selector</strong> accepts CSS such as <code>a[href]</code>, <code>.project-card a</code>, or <code>[data-page-transition]</code>. Use <strong>Destination URL contains</strong> to restrict matching URLs. Add <code>.no-transition</code> to any link that should navigate normally.</p>
 				<h3>2. Choose an animation target</h3>
-				<p>Enable <strong>Use custom fade background</strong> to add an automatic body-background animation to both timelines. On exit, GSAP animates the body to the chosen color using the exit duration and ease. On entrance, it animates from that color back to the destination background using the entrance duration and ease. Both background animations begin at timeline position <code>0</code>. This works well with targets such as <code>document | #brx-content, #brx-header, #brx-footer</code>.</p>
+				<p>Enable <strong>Use custom fade background</strong> to add an automatic body-background animation to both timelines. On exit, GSAP animates the body to the chosen color using the configured background ease and duration percentage. The default <code>expo.out</code> ease reaches the color early while still running across the full exit. On entrance, the body animates from that color back to the destination background using the entrance duration and ease. Both background animations begin at timeline position <code>0</code>. This works well with targets such as <code>document | #brx-content, #brx-header, #brx-footer</code>.</p>
 				<table><thead><tr><th>Target</th><th>Meaning</th></tr></thead><tbody>
 					<tr><td><code>clicked | &amp;</code></td><td>The link or card that was clicked.</td></tr>
 					<tr><td><code>trigger | .image</code></td><td>An element inside the clicked link.</td></tr>

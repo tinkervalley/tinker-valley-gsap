@@ -13,6 +13,7 @@ GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 * Reveal the custom fade color through the Bricks page wrapper when header, content, and footer are animated separately.
 * Animate the destination body from the custom fade color back to its normal background over the entrance duration.
 * Animate the outgoing body to the custom fade color over the exit duration instead of changing it abruptly.
+* Configure the exit background ease and its duration as a percentage of the exit timeline.
 * Keep background bridging enabled by default while allowing it to be disabled per transition.
 
 = 0.4.1 =

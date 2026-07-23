@@ -51,9 +51,11 @@
     if (!color) return;
     originalBodyBackground = document.body.style.backgroundColor;
     const exitDuration = timeline.duration();
-    const exitEase = config.exit?.[0]?.vars?.ease || 'power1.inOut';
+    const exitEase = config.navigation?.backgroundExitEase || 'expo.out';
+    const durationPercent = Math.min(100, Math.max(1, Number(config.navigation?.backgroundExitDuration) || 100));
+    const backgroundDuration = exitDuration * durationPercent / 100;
     if (exitDuration > 0) {
-      timeline.to(document.body, {backgroundColor: color, duration: exitDuration, ease: exitEase}, 0);
+      timeline.to(document.body, {backgroundColor: color, duration: backgroundDuration, ease: exitEase}, 0);
     } else {
       gsap.set(document.body, {backgroundColor: color});
     }

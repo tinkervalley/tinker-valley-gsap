@@ -8,7 +8,7 @@ Create and publish transitions under **GSAP Timelines → Page Transitions**. Ea
 
 The editor starts with complete one-click presets. **Blur + fade + lift** animates the current page to a blurred, transparent, slightly raised state; after the destination finishes loading, the new page resolves from blurred, transparent, and slightly lower to its natural position. Overlays are optional and live under advanced options.
 
-Enable **Use custom fade background** to add automatic body-background animations at position `0` in both timelines. The exit animates the body to the chosen color using the exit timeline’s duration and ease. The entrance animates from that color back to the destination’s computed background using the entrance duration and ease, then restores the destination’s original inline body style.
+Enable **Use custom fade background** to add automatic body-background animations at position `0` in both timelines. The exit uses its own configurable ease and duration percentage; `expo.out` at `100%` reaches the chosen color early without an abrupt change, while a value such as `40%` physically completes it sooner. The entrance animates from that color back to the destination’s computed background using the entrance duration and ease, then restores the destination’s original inline body style.
 
 The extension uses normal WordPress navigation. It stores the selected transition in `sessionStorage`, plays exit animations, follows the link, and plays entry animations on the destination. A timeout guarantees navigation even if an animation or script fails.
 
