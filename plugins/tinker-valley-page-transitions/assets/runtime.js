@@ -30,9 +30,23 @@
     });
     document.querySelectorAll('meta[data-tvpt-theme-lock]').forEach((meta) => meta.remove());
   };
-  const clearEntryGuard = () => {
+  const clearEntryGuard = (keepTransitionBackground = false) => {
     document.documentElement.classList.remove('tvpt-entering', 'tvpt-has-cover', 'tvpt-bridge-background');
     document.documentElement.style.removeProperty('--tvpt-entry-color');
+    if (!keepTransitionBackground) {
+      document.documentElement.classList.remove('tvpt-transition-background');
+      document.documentElement.style.removeProperty('--tvpt-transition-color');
+    }
+  };
+  const customTransitionColor = (config) => config.navigation?.transitionBackground
+    ? (config.navigation?.backgroundColor || '#111111')
+    : '';
+  const applyTransitionBackground = (config) => {
+    const color = customTransitionColor(config);
+    if (!color) return '';
+    document.documentElement.style.setProperty('--tvpt-transition-color', color);
+    document.documentElement.classList.add('tvpt-transition-background');
+    return color;
   };
   const overlay = (config) => {
     let element = document.querySelector('.tvpt-overlay');
@@ -104,10 +118,13 @@
 
     event.preventDefault();
     navigating = true;
+    const outgoingPageColor = pageColor();
+    const outgoingThemeColor = themeColor();
+    const transitionColor = applyTransitionBackground(config);
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: link, overlay: transitionOverlay};
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',bridgeBackground:config.navigation?.bridgeBackground!==false,pageColor:pageColor(),themeColor:themeColor(),time:Date.now()}));
+      sessionStorage.setItem(KEY, JSON.stringify({id:config.id,url:link.href,cover:config.overlay?.enabled!==false,color:config.overlay?.color||'#111111',bridgeBackground:config.navigation?.bridgeBackground!==false,transitionColor,pageColor:outgoingPageColor,themeColor:outgoingThemeColor,time:Date.now()}));
     } catch (_) {}
     const navigate = () => location.assign(link.href);
     const timer = setTimeout(navigate, Number(config.navigation?.timeout) || 2500);
@@ -119,12 +136,12 @@
   function runEntry(config) {
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: document.documentElement, overlay: transitionOverlay};
-    const timeline = gsap.timeline({onComplete: () => { transitionOverlay?.remove(); releaseThemeColor(); }});
+    const timeline = gsap.timeline({onComplete: () => { transitionOverlay?.remove(); clearEntryGuard(); releaseThemeColor(); }});
     if (transitionOverlay) gsap.set(transitionOverlay, {scaleY: 1});
     if (config.navigation?.scrollTop) scrollTo(0, 0);
     (config.enter || []).forEach((animation) => add(timeline, animation, context));
-    requestAnimationFrame(clearEntryGuard);
-    if (!timeline.duration()) { transitionOverlay?.remove(); releaseThemeColor(); }
+    requestAnimationFrame(() => clearEntryGuard(true));
+    if (!timeline.duration()) { transitionOverlay?.remove(); clearEntryGuard(); releaseThemeColor(); }
   }
 
   function enter() {
