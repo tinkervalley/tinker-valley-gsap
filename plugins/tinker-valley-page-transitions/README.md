@@ -10,6 +10,18 @@ The editor starts with complete one-click presets. **Blur + fade + lift** animat
 
 Enable **Use custom fade background** to add automatic body-background animations at position `0` in both timelines. The exit uses its own configurable ease and duration percentage; `expo.out` at `100%` reaches the chosen color early without an abrupt change, while a value such as `40%` physically completes it sooner. The entrance animates from that color back to the destination’s computed background using the entrance duration and ease, then restores the destination’s original inline body style.
 
+## Updates and releases
+
+Tags matching `page-transitions-v{version}` automatically create a GitHub release with an installable `tinker-valley-page-transitions.zip` asset. The tag version must match `TVPT_VERSION`. The Plugins screen includes a **Check for updates** action, matching the Tinker Valley Content Dashboard updater workflow.
+
+Because the GitHub repository is private, add a read-only GitHub token to `wp-config.php` on sites that should receive automatic updates:
+
+```php
+define( 'TV_GITHUB_TOKEN', 'github_pat_your_read_only_token' );
+```
+
+The token needs read access to repository contents. It is used only for GitHub release checks and release-asset downloads. It can alternatively be supplied with the `tv_github_updater_token` WordPress filter.
+
 The extension uses normal WordPress navigation. It stores the selected transition in `sessionStorage`, plays exit animations, follows the link, and plays entry animations on the destination. A timeout guarantees navigation even if an animation or script fails.
 
 Target formats:

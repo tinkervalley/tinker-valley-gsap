@@ -2,18 +2,21 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.8
+ * Version: 0.4.9
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Requires Plugins: tinker-valley-gsap
+ * Update URI: https://github.com/tinkervalley/tinker-valley-gsap
  */
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.8' );
+define( 'TVPT_VERSION', '0.4.9' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
+
+require_once __DIR__ . '/includes/class-tv-github-release-updater.php';
 
 final class TV_Page_Transitions {
 	const POST_TYPE = 'tv_gsap_transition';
@@ -197,3 +200,12 @@ ease: power3.inOut</pre>
 }
 
 new TV_Page_Transitions();
+
+new TV_GitHub_Release_Updater( array(
+	'plugin_file' => TVPT_FILE,
+	'version'     => TVPT_VERSION,
+	'repository'  => 'tinkervalley/tinker-valley-gsap',
+	'tag_prefix'  => 'page-transitions-v',
+	'asset_name'  => 'tinker-valley-page-transitions.zip',
+	'name'        => 'Tinker Valley Page Transitions',
+) );
