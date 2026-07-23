@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.3
+ * Version: 0.4.4
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.3' );
+define( 'TVPT_VERSION', '0.4.4' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -100,7 +100,7 @@ final class TV_Page_Transitions {
 				<label class="check"><input type="checkbox" data-path="navigation.waitForLoad"> Wait for full page load before entry</label>
 				<label class="check"><input type="checkbox" data-path="navigation.bridgeBackground"> Bridge background color between pages</label>
 				<label class="check"><input type="checkbox" data-path="navigation.transitionBackground"> Use custom fade background</label>
-				<label><span>Fade background color</span><input type="color" data-path="navigation.backgroundColor"><small>Shown behind page content while it fades out and back in.</small></label>
+				<label><span>Fade background color</span><input type="color" data-path="navigation.backgroundColor"><small>Shown behind targets such as <code>#brx-content</code>, <code>#brx-header</code>, and <code>#brx-footer</code>.</small></label>
 			</div>
 			<details class="tvpt-advanced">
 				<summary><?php esc_html_e( 'Overlay, native transitions, and safety options', 'tvpt' ); ?></summary>
@@ -122,7 +122,7 @@ final class TV_Page_Transitions {
 				<h3>1. Choose which links use this transition</h3>
 				<p><strong>Link selector</strong> accepts CSS such as <code>a[href]</code>, <code>.project-card a</code>, or <code>[data-page-transition]</code>. Use <strong>Destination URL contains</strong> to restrict matching URLs. Add <code>.no-transition</code> to any link that should navigate normally.</p>
 				<h3>2. Choose an animation target</h3>
-				<p>Enable <strong>Use custom fade background</strong> to choose the color revealed behind fading page content. This is independent of the transition overlay and remains active through the destination-page entrance.</p>
+				<p>Enable <strong>Use custom fade background</strong> to choose the color revealed behind fading page content. This is independent of the transition overlay and remains active through the destination-page entrance. The plugin temporarily makes Bricks’ <code>.brx-body</code> wrapper transparent so targets such as <code>document | #brx-content, #brx-header, #brx-footer</code> reveal the chosen color.</p>
 				<table><thead><tr><th>Target</th><th>Meaning</th></tr></thead><tbody>
 					<tr><td><code>clicked | &amp;</code></td><td>The link or card that was clicked.</td></tr>
 					<tr><td><code>trigger | .image</code></td><td>An element inside the clicked link.</td></tr>
@@ -185,7 +185,7 @@ ease: power3.inOut</pre>
 		$native_enabled = false;
 		foreach ( $this->published_configs() as $config ) { if ( ! empty( $config['native']['enabled'] ) ) { $native_enabled = true; break; } }
 		$native_css = $native_enabled ? '@view-transition{navigation:auto}::view-transition-group(*){animation-duration:var(--tvpt-native-duration,.8s);animation-timing-function:var(--tvpt-native-easing,cubic-bezier(.16,1,.3,1))}' : '';
-		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-transition-background,html.tvpt-transition-background body{background-color:var(--tvpt-transition-color,#fff)!important}html.tvpt-entering.tvpt-bridge-background:not(.tvpt-has-cover){background:var(--tvpt-entry-color,#fff)}html.tvpt-entering:not(.tvpt-has-cover) body{visibility:hidden}html.tvpt-entering.tvpt-has-cover::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<style id="tvpt-early">' . $native_css . '.tvpt-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;transform:scaleY(0)}html.tvpt-transition-background,html.tvpt-transition-background body{background-color:var(--tvpt-transition-color,#fff)!important}html.tvpt-transition-background body.brx-body,html.tvpt-transition-background body .brx-body{background-color:transparent!important;background-image:none!important}html.tvpt-entering.tvpt-bridge-background:not(.tvpt-has-cover){background:var(--tvpt-entry-color,#fff)}html.tvpt-entering:not(.tvpt-has-cover) body{visibility:hidden}html.tvpt-entering.tvpt-has-cover::before{content:"";position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:var(--tvpt-entry-color,#111)}</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<script>try{var s=JSON.parse(sessionStorage.getItem("tvpt:navigation")||"null");if(s&&!s.native){document.documentElement.classList.add("tvpt-entering");if(s.transitionColor){document.documentElement.style.setProperty("--tvpt-transition-color",s.transitionColor);document.documentElement.classList.add("tvpt-transition-background")}if(s.cover){document.documentElement.style.setProperty("--tvpt-entry-color",s.color||"#111");document.documentElement.classList.add("tvpt-has-cover")}else if(s.bridgeBackground!==false){document.documentElement.style.setProperty("--tvpt-entry-color",s.transitionColor||s.pageColor||s.themeColor||"#fff");document.documentElement.classList.add("tvpt-bridge-background")}}if(s&&s.native){document.documentElement.style.setProperty("--tvpt-native-duration",(s.nativeDuration||.8)+"s");document.documentElement.style.setProperty("--tvpt-native-easing",s.nativeEasing||"cubic-bezier(.16,1,.3,1)")}if(s&&s.themeColor){var lock=function(m){if(m&&m.name==="theme-color"&&!m.hasAttribute("data-tvpt-theme-lock")){m.setAttribute("data-tvpt-original-theme",m.content||"");m.content=s.themeColor}};document.querySelectorAll("meta[name=theme-color]").forEach(lock);var own=document.createElement("meta");own.name="theme-color";own.content=s.themeColor;own.setAttribute("data-tvpt-theme-lock","1");document.head.appendChild(own);window.__tvptThemeObserver=new MutationObserver(function(rs){rs.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===1&&n.matches&&n.matches("meta[name=theme-color]"))lock(n)})})});window.__tvptThemeObserver.observe(document.head,{childList:true})}}catch(e){}</script>';
 	}
 }
