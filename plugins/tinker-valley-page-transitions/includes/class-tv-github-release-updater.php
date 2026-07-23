@@ -74,14 +74,16 @@ if ( ! class_exists( 'TV_GitHub_Release_Updater' ) ) {
 			$releases = json_decode( wp_remote_retrieve_body( $response ), true );
 			if ( ! is_array( $releases ) ) return null;
 
+			$latest = null;
 			foreach ( $releases as $release ) {
 				$tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
 				if ( ! empty( $release['draft'] ) || ! empty( $release['prerelease'] ) || 0 !== strpos( $tag, $this->tag_prefix ) ) continue;
 				$release['tv_version'] = substr( $tag, strlen( $this->tag_prefix ) );
-				set_site_transient( $this->cache_key, $release, 10 * MINUTE_IN_SECONDS );
-				return $release;
+				if ( '' === $release['tv_version'] ) continue;
+				if ( null === $latest || version_compare( $release['tv_version'], $latest['tv_version'], '>' ) ) $latest = $release;
 			}
-			return null;
+			if ( $latest ) set_site_transient( $this->cache_key, $latest, 10 * MINUTE_IN_SECONDS );
+			return $latest;
 		}
 
 		private function asset( $release ) {

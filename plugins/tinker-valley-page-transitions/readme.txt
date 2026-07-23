@@ -2,11 +2,15 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.4.10
+Stable tag: 0.4.11
 
 GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 
 == Changelog ==
+= 0.4.11 =
+* Select the highest matching semantic version instead of trusting GitHub's release response order.
+* Fix Page Transitions updates being hidden when an older release is returned first.
+
 = 0.4.10 =
 * Add tagged GitHub releases and automatic update checks.
 * Add Enable automatic updates, Disable automatic updates, and Check for updates controls to the Plugins screen.
