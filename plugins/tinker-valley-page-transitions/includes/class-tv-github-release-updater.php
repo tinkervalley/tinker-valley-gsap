@@ -19,6 +19,7 @@ if ( ! class_exists( 'TV_GitHub_Release_Updater' ) ) {
 		private $name;
 		private $cache_key;
 		private $action_prefix;
+		private $auto_update_option;
 
 		public function __construct( $args ) {
 			$this->plugin_file     = $args['plugin_file'];
@@ -31,11 +32,14 @@ if ( ! class_exists( 'TV_GitHub_Release_Updater' ) ) {
 			$this->name            = $args['name'];
 			$this->cache_key       = 'tv_gh_release_' . md5( $this->repository . '|' . $this->tag_prefix );
 			$this->action_prefix   = str_replace( '-', '_', $this->slug );
+			$this->auto_update_option = 'tv_gh_auto_updates_' . md5( $this->plugin_basename );
 
 			add_filter( 'update_plugins_github.com', array( $this, 'check_for_update' ), 10, 4 );
 			add_filter( 'plugins_api', array( $this, 'plugin_information' ), 20, 3 );
 			add_filter( 'http_request_args', array( $this, 'authorize_asset_download' ), 10, 2 );
+			add_filter( 'auto_update_plugin', array( $this, 'allow_auto_update' ), 10, 2 );
 			add_filter( 'plugin_action_links_' . $this->plugin_basename, array( $this, 'plugin_action_links' ) );
+			add_action( 'admin_action_' . $this->action_prefix . '_toggle_auto_updates', array( $this, 'toggle_auto_updates' ) );
 			add_action( 'admin_action_' . $this->action_prefix . '_check_updates', array( $this, 'check_updates_now' ) );
 			add_action( 'delete_site_transient_update_plugins', array( $this, 'clear_release_cache' ) );
 		}
@@ -109,10 +113,39 @@ if ( ! class_exists( 'TV_GitHub_Release_Updater' ) ) {
 
 		public function plugin_action_links( $links ) {
 			if ( ! current_user_can( 'update_plugins' ) ) return $links;
+			$enabled = (bool) get_site_option( $this->auto_update_option, false );
+			$toggle_action = $this->action_prefix . '_toggle_auto_updates';
+			$toggle_url = wp_nonce_url(
+				add_query_arg(
+					array( 'action' => $toggle_action, 'enabled' => $enabled ? 0 : 1 ),
+					admin_url( 'admin.php' )
+				),
+				$toggle_action
+			);
+			$links[ $this->action_prefix . '_auto_updates' ] = '<a href="' . esc_url( $toggle_url ) . '">' . esc_html( $enabled ? 'Disable automatic updates' : 'Enable automatic updates' ) . '</a>';
 			$action = $this->action_prefix . '_check_updates';
 			$url = wp_nonce_url( add_query_arg( 'action', $action, admin_url( 'admin.php' ) ), $action );
 			$links[ $this->action_prefix . '_check_updates' ] = '<a href="' . esc_url( $url ) . '">Check for updates</a>';
 			return $links;
+		}
+
+		public function allow_auto_update( $update, $item ) {
+			$item_plugin = isset( $item->plugin ) ? $item->plugin : '';
+			$item_slug = isset( $item->slug ) ? $item->slug : '';
+			if ( $this->plugin_basename === $item_plugin || $this->slug === $item_slug ) {
+				return (bool) get_site_option( $this->auto_update_option, false );
+			}
+			return $update;
+		}
+
+		public function toggle_auto_updates() {
+			if ( ! current_user_can( 'update_plugins' ) ) wp_die( 'You do not have permission to change automatic updates.', 403 );
+			$action = $this->action_prefix . '_toggle_auto_updates';
+			check_admin_referer( $action );
+			$enabled = isset( $_GET['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['enabled'] ) );
+			update_site_option( $this->auto_update_option, $enabled );
+			wp_safe_redirect( admin_url( 'plugins.php' ) );
+			exit;
 		}
 
 		public function check_updates_now() {

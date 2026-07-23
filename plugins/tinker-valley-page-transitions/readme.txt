@@ -2,11 +2,15 @@
 Contributors: tinkervalley
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.4.2
+Stable tag: 0.4.10
 
 GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 
 == Changelog ==
+= 0.4.10 =
+* Add tagged GitHub releases and automatic update checks.
+* Add Enable automatic updates, Disable automatic updates, and Check for updates controls to the Plugins screen.
+
 = 0.4.2 =
 * Add a Bridge background color between pages checkbox to the transition editor.
 * Add a custom fade background color that remains behind page content during exit and entry.
@@ -14,7 +18,6 @@ GSAP page exit and entry animations for Tinker Valley GSAP Animator.
 * Animate the destination body from the custom fade color back to its normal background over the entrance duration.
 * Animate the outgoing body to the custom fade color over the exit duration instead of changing it abruptly.
 * Configure the exit background ease and its duration as a percentage of the exit timeline.
-* Add automatic updates from prefixed GitHub release tags and private release ZIP assets.
 * Keep background bridging enabled by default while allowing it to be disabled per transition.
 
 = 0.4.1 =

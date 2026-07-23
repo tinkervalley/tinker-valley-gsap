@@ -14,13 +14,7 @@ Enable **Use custom fade background** to add automatic body-background animation
 
 Tags matching `page-transitions-v{version}` automatically create a GitHub release with an installable `tinker-valley-page-transitions.zip` asset. The tag version must match `TVPT_VERSION`. The Plugins screen includes a **Check for updates** action, matching the Tinker Valley Content Dashboard updater workflow.
 
-Because the GitHub repository is private, add a read-only GitHub token to `wp-config.php` on sites that should receive automatic updates:
-
-```php
-define( 'TV_GITHUB_TOKEN', 'github_pat_your_read_only_token' );
-```
-
-The token needs read access to repository contents. It is used only for GitHub release checks and release-asset downloads. It can alternatively be supplied with the `tv_github_updater_token` WordPress filter.
+The WordPress Plugins screen includes **Enable automatic updates**, **Disable automatic updates**, and **Check for updates** actions. Each plugin stores its own automatic-update preference. The public repository requires no token or additional configuration.
 
 The extension uses normal WordPress navigation. It stores the selected transition in `sessionStorage`, plays exit animations, follows the link, and plays entry animations on the destination. A timeout guarantees navigation even if an animation or script fails.
 
