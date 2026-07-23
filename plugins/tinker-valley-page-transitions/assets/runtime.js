@@ -6,6 +6,7 @@
   const KEY = 'tvpt:navigation';
   let navigating = false;
   let activeExitTimeline = null;
+  let originalBodyBackground = null;
 
   const condition = (value) => !value || value === 'all' ||
     (value === 'desktop' && matchMedia('(min-width:992px)').matches) ||
@@ -48,9 +49,16 @@
   const applyTransitionBackground = (config) => {
     const color = customTransitionColor(config);
     if (!color) return '';
+    originalBodyBackground = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = color;
     document.documentElement.style.setProperty('--tvpt-transition-color', color);
     document.documentElement.classList.add('tvpt-transition-background');
     return color;
+  };
+  const restoreSourceBodyBackground = () => {
+    if (originalBodyBackground === null) return;
+    document.body.style.backgroundColor = originalBodyBackground;
+    originalBodyBackground = null;
   };
   const overlay = (config) => {
     let element = document.querySelector('.tvpt-overlay');
@@ -140,13 +148,37 @@
   function runEntry(config) {
     const transitionOverlay = config.overlay?.enabled !== false ? overlay(config) : null;
     const context = {clicked: document.documentElement, overlay: transitionOverlay};
-    const timeline = gsap.timeline({onComplete: () => { transitionOverlay?.remove(); clearEntryGuard(); releaseThemeColor(); }});
+    let restoreDestinationBody = null;
+    const timeline = gsap.timeline({onComplete: () => {
+      restoreDestinationBody?.();
+      transitionOverlay?.remove();
+      clearEntryGuard();
+      releaseThemeColor();
+    }});
     if (transitionOverlay) gsap.set(transitionOverlay, {scaleY: 1});
     if (config.navigation?.scrollTop) scrollTo(0, 0);
     (config.enter || []).forEach((animation) => add(timeline, animation, context));
-    const keepTransitionBackground = config.navigation?.backgroundOnEntry === true;
-    if (!keepTransitionBackground) clearTransitionBackground();
-    requestAnimationFrame(() => clearEntryGuard(keepTransitionBackground));
+    if (customTransitionColor(config)) {
+      const body = document.body;
+      const transitionColor = customTransitionColor(config);
+      const originalInlineBackground = body.style.backgroundColor;
+      document.documentElement.classList.remove('tvpt-transition-background');
+      const destinationBackground = getComputedStyle(body).backgroundColor;
+      body.style.backgroundColor = transitionColor;
+      document.documentElement.style.removeProperty('--tvpt-transition-color');
+      const entranceDuration = timeline.duration();
+      const entranceEase = config.enter?.[0]?.vars?.ease || 'power1.out';
+      restoreDestinationBody = () => { body.style.backgroundColor = originalInlineBackground; };
+      if (entranceDuration > 0) {
+        timeline.to(body, {backgroundColor: destinationBackground, duration: entranceDuration, ease: entranceEase}, 0);
+      } else {
+        restoreDestinationBody();
+        restoreDestinationBody = null;
+      }
+    } else {
+      clearTransitionBackground();
+    }
+    requestAnimationFrame(() => clearEntryGuard(true));
     if (!timeline.duration()) { transitionOverlay?.remove(); clearEntryGuard(); releaseThemeColor(); }
   }
 
@@ -166,6 +198,7 @@
     navigating = false;
     try { sessionStorage.removeItem(KEY); } catch (_) {}
     clearEntryGuard();
+    restoreSourceBodyBackground();
     releaseThemeColor();
     if (activeExitTimeline) {
       activeExitTimeline.revert();
