@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley Page Transitions
  * Description: GSAP-powered page exit and entry animations for Tinker Valley GSAP Animator.
- * Version: 0.4.4
+ * Version: 0.4.5
  * Author: Tinker Valley
  * Requires at least: 6.2
  * Requires PHP: 7.4
@@ -11,7 +11,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'TVPT_VERSION', '0.4.4' );
+define( 'TVPT_VERSION', '0.4.5' );
 define( 'TVPT_FILE', __FILE__ );
 define( 'TVPT_URL', plugin_dir_url( __FILE__ ) );
 
@@ -50,7 +50,7 @@ final class TV_Page_Transitions {
 		return array(
 			'enabled' => true, 'condition' => 'all',
 			'links' => array( 'selector' => 'a[href]', 'exclude' => '.no-transition, [download], [target="_blank"]', 'destination' => '', 'sameOrigin' => true ),
-			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true, 'bridgeBackground' => true, 'transitionBackground' => false, 'backgroundColor' => '#111111' ),
+			'navigation' => array( 'timeout' => 2500, 'scrollTop' => true, 'waitForLoad' => true, 'bridgeBackground' => true, 'transitionBackground' => false, 'backgroundColor' => '#111111', 'backgroundOnEntry' => false ),
 			'native' => array( 'enabled' => false, 'duration' => 0.8, 'easing' => 'cubic-bezier(0.16, 1, 0.3, 1)' ),
 			'overlay' => array( 'enabled' => false, 'color' => '#111111', 'className' => 'tvpt-overlay' ),
 			'pageTarget' => 'document | body > *',
@@ -101,6 +101,7 @@ final class TV_Page_Transitions {
 				<label class="check"><input type="checkbox" data-path="navigation.bridgeBackground"> Bridge background color between pages</label>
 				<label class="check"><input type="checkbox" data-path="navigation.transitionBackground"> Use custom fade background</label>
 				<label><span>Fade background color</span><input type="color" data-path="navigation.backgroundColor"><small>Shown behind targets such as <code>#brx-content</code>, <code>#brx-header</code>, and <code>#brx-footer</code>.</small></label>
+				<label class="check"><input type="checkbox" data-path="navigation.backgroundOnEntry"> Keep custom color behind new-page entrance</label>
 			</div>
 			<details class="tvpt-advanced">
 				<summary><?php esc_html_e( 'Overlay, native transitions, and safety options', 'tvpt' ); ?></summary>
@@ -122,7 +123,7 @@ final class TV_Page_Transitions {
 				<h3>1. Choose which links use this transition</h3>
 				<p><strong>Link selector</strong> accepts CSS such as <code>a[href]</code>, <code>.project-card a</code>, or <code>[data-page-transition]</code>. Use <strong>Destination URL contains</strong> to restrict matching URLs. Add <code>.no-transition</code> to any link that should navigate normally.</p>
 				<h3>2. Choose an animation target</h3>
-				<p>Enable <strong>Use custom fade background</strong> to choose the color revealed behind fading page content. This is independent of the transition overlay and remains active through the destination-page entrance. The plugin temporarily makes Bricks’ <code>.brx-body</code> wrapper transparent so targets such as <code>document | #brx-content, #brx-header, #brx-footer</code> reveal the chosen color.</p>
+				<p>Enable <strong>Use custom fade background</strong> to choose the color revealed behind fading page content and across the loading gap. By default, the destination’s real background is restored while the new page is still hidden, before its entrance begins. Enable <strong>Keep custom color behind new-page entrance</strong> only when that color should remain visible through transparent destination sections. The plugin temporarily makes Bricks’ <code>.brx-body</code> wrapper transparent so targets such as <code>document | #brx-content, #brx-header, #brx-footer</code> reveal the chosen color.</p>
 				<table><thead><tr><th>Target</th><th>Meaning</th></tr></thead><tbody>
 					<tr><td><code>clicked | &amp;</code></td><td>The link or card that was clicked.</td></tr>
 					<tr><td><code>trigger | .image</code></td><td>An element inside the clicked link.</td></tr>

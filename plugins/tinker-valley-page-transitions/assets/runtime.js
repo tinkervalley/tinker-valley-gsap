@@ -38,6 +38,10 @@
       document.documentElement.style.removeProperty('--tvpt-transition-color');
     }
   };
+  const clearTransitionBackground = () => {
+    document.documentElement.classList.remove('tvpt-transition-background');
+    document.documentElement.style.removeProperty('--tvpt-transition-color');
+  };
   const customTransitionColor = (config) => config.navigation?.transitionBackground
     ? (config.navigation?.backgroundColor || '#111111')
     : '';
@@ -140,7 +144,9 @@
     if (transitionOverlay) gsap.set(transitionOverlay, {scaleY: 1});
     if (config.navigation?.scrollTop) scrollTo(0, 0);
     (config.enter || []).forEach((animation) => add(timeline, animation, context));
-    requestAnimationFrame(() => clearEntryGuard(true));
+    const keepTransitionBackground = config.navigation?.backgroundOnEntry === true;
+    if (!keepTransitionBackground) clearTransitionBackground();
+    requestAnimationFrame(() => clearEntryGuard(keepTransitionBackground));
     if (!timeline.duration()) { transitionOverlay?.remove(); clearEntryGuard(); releaseThemeColor(); }
   }
 
