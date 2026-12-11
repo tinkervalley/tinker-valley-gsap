@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.6
+ * Version: 0.8.8
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.6' );
+define( 'TV_GSAP_VERSION', '0.8.8' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -414,6 +414,11 @@ final class TV_GSAP_Animator {
 		$config['name'] = $post->post_title ? $post->post_title : __( 'New Timeline', 'tv-gsap' );
 		?>
 		<div id="tv-gsap-app" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+			<button type="button" class="button" data-visual-toggle aria-expanded="false" aria-controls="tv-gsap-preview">Open visual preview</button>
+			<button type="button" class="button" data-preview-window>Open full-width preview</button>
+			<span data-preview-window-status role="status"></span>
+			<div class="tv-visual-layout">
+			<div class="tv-visual-editor">
 			<div class="tv-toolbar">
 				<label><span><?php esc_html_e( 'Trigger', 'tv-gsap' ); ?></span><select data-path="trigger.type">
 					<option value="load">Page load</option><option value="scroll">ScrollTrigger</option><option value="hover">Hover</option>
@@ -461,6 +466,24 @@ final class TV_GSAP_Animator {
 
 			<div class="tv-heading"><div><h3><?php esc_html_e( 'Animations', 'tv-gsap' ); ?></h3><p><?php esc_html_e( 'Animations run in the order shown below.', 'tv-gsap' ); ?></p></div><button type="button" class="button button-primary" data-add-step>+ <?php esc_html_e( 'Add animation', 'tv-gsap' ); ?></button></div>
 			<div data-step-list></div>
+			</div>
+			<section id="tv-gsap-preview" class="tv-visual-preview" hidden data-home="<?php echo esc_url( home_url( '/' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'tv_gsap_visual_preview' ) ); ?>" data-timelines="<?php echo esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE ) ); ?>" data-new-timeline="<?php echo esc_url( admin_url( 'post-new.php?post_type=' . self::POST_TYPE ) ); ?>" data-edit-timeline="<?php echo esc_url( admin_url( 'post.php?action=edit&post=' . absint( $post->ID ) ) ); ?>" data-post-id="<?php echo esc_attr( $post->ID ); ?>" aria-label="Visual preview">
+				<label><span>Preview page</span><input type="text" data-preview-url value="<?php echo esc_attr( home_url( '/' ) ); ?>"></label>
+				<div class="tv-preview-actions">
+					<button type="button" class="button" data-preview-load>Load page</button>
+					<button type="button" class="button button-primary" data-preview-play>Play timeline</button>
+					<button type="button" class="button" data-preview-reverse>Reverse</button>
+					<button type="button" class="button" data-preview-reset>Reset</button>
+				</div>
+				<label><span>Inspect CSS selector</span><input data-preview-selector placeholder=".button-primary or [data-animation]"></label>
+				<p data-preview-status role="status"></p>
+				<div class="tv-preview-viewport">
+					<iframe title="Live site preview" sandbox="allow-same-origin allow-scripts"></iframe>
+					<div data-preview-highlights aria-hidden="true"></div>
+				</div>
+				<details open><summary>Matched elements and data attributes</summary><div data-preview-matches></div></details>
+			</section>
+			</div>
 			<input type="hidden" name="tv_gsap_config" data-config-input value="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<details class="tv-selector-help" open>
 				<summary><?php esc_html_e( 'Selector reference and examples', 'tv-gsap' ); ?></summary>
@@ -694,6 +717,9 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		if ( ! $screen || self::POST_TYPE !== $screen->post_type ) return;
 		wp_enqueue_style( 'tv-gsap-admin', TV_GSAP_URL . 'assets/admin.css', array(), TV_GSAP_VERSION );
 		wp_enqueue_script( 'tv-gsap-admin', TV_GSAP_URL . 'assets/admin.js', array(), TV_GSAP_VERSION, true );
+		if ( in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
+			wp_enqueue_script( 'tv-gsap-visual', TV_GSAP_URL . 'assets/visual-editor.js', array( 'tv-gsap-admin' ), TV_GSAP_VERSION, true );
+		}
 		if ( false !== strpos( $hook, 'tv-gsap-import' ) ) {
 			wp_enqueue_script( 'tv-gsap-import', TV_GSAP_URL . 'assets/import.js', array(), TV_GSAP_VERSION, true );
 			$terms  = get_terms( array( 'taxonomy' => 'tv_gsap_folder', 'hide_empty' => false, 'orderby' => 'name' ) );
@@ -713,16 +739,23 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		}
 	}
 
+	private function is_visual_preview() {
+		return isset( $_GET['tv_gsap_preview'] ) && is_string( $_GET['tv_gsap_preview'] )
+			&& current_user_can( 'edit_posts' )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['tv_gsap_preview'] ) ), 'tv_gsap_visual_preview' );
+	}
+
 	public function frontend_assets() {
 		if ( is_admin() ) return;
-		$posts = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'menu_order date', 'order' => 'ASC' ) );
+		$preview = $this->is_visual_preview();
+		$posts = $preview ? array() : get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'menu_order date', 'order' => 'ASC' ) );
 		$configs = array();
 		foreach ( $posts as $post ) {
 			$config = get_post_meta( $post->ID, self::META_KEY, true );
 			$config = is_array( $config ) ? $this->restore_config_keys( $config ) : $config;
 			if ( is_array( $config ) && ! empty( $config['enabled'] ) ) { $config['id'] = $post->ID; $config['name'] = $post->post_title; $configs[] = $config; }
 		}
-		if ( ! $configs ) return;
+		if ( ! $configs && ! $preview ) return;
 
 		$base = TV_GSAP_URL . 'vendor/gsap/';
 		wp_enqueue_script( 'gsap', $base . 'gsap.min.js', array(), '3.15.0', true );
@@ -730,10 +763,11 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		wp_enqueue_script( 'gsap-splittext', $base . 'SplitText.min.js', array( 'gsap' ), '3.15.0', true );
 		wp_enqueue_script( 'tv-gsap-runtime', TV_GSAP_URL . 'assets/runtime.js', array( 'gsap', 'gsap-scrolltrigger', 'gsap-splittext' ), TV_GSAP_VERSION, true );
 		wp_add_inline_script( 'tv-gsap-runtime', 'window.TVGSAP_CONFIG=' . wp_json_encode( $configs ) . ';', 'before' );
+		if ( $preview ) wp_add_inline_script( 'tv-gsap-runtime', 'window.TVGSAP_VISUAL_PREVIEW=true;', 'before' );
 	}
 
 	public function fouc_guard() {
-		if ( is_admin() ) return;
+		if ( is_admin() || $this->is_visual_preview() ) return;
 		$posts = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => 'publish', 'numberposts' => -1 ) );
 		$selectors = array();
 		foreach ( $posts as $post ) {

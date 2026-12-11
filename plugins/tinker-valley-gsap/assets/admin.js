@@ -28,6 +28,20 @@
   };
   const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[char]));
   const sync = () => { app.querySelector('[data-config-input]').value = JSON.stringify(config); };
+  app.tvGsapEditor = {
+    read: () => app.querySelector('[data-config-input]').value,
+    write(serialized) {
+      if (serialized === this.read()) return;
+      config = JSON.parse(serialized);
+      app.querySelectorAll('[data-path]').forEach((input) => {
+        const value = get(input.dataset.path);
+        if (input.type === 'checkbox') input.checked = Boolean(value);
+        else input.value = value == null ? '' : String(value);
+      });
+      updateConditionalControls();
+      render();
+    }
+  };
   const updateConditionalControls = () => {
     const triggerType = get('trigger.type');
     const clickCapable = triggerType === 'click' || (triggerType === 'hover' && get('trigger.hoverFallback') !== 'none');

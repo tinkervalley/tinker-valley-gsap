@@ -314,6 +314,54 @@
     }
   };
 
+  if (window.TVGSAP_VISUAL_PREVIEW && window.parent !== window) {
+    let timelines = [];
+    const reset = () => {
+      timelines.reverse().forEach((timeline) => {
+        timeline.revert();
+        timeline.data.splits.forEach((split) => split.revert());
+      });
+      timelines = [];
+    };
+    window.TVGSAPPreview = {
+      inspect(config, stepIndex, field) {
+        const triggers = triggerElements(config);
+        const contexts = config.trigger?.separate ? triggers : triggers.slice(0, 1);
+        if (field === 'trigger.selector') return triggers;
+        if (field === 'trigger.reverseSelector') {
+          return unique(contexts.flatMap((trigger) => safeQuery(document, expandSelector(config.trigger.reverseSelector, {trigger}))));
+        }
+        const step = config.steps?.[stepIndex];
+        return step ? unique(contexts.flatMap((trigger) => resolveTargets(step.targets, {trigger}))) : [];
+      },
+      play(config) {
+        reset();
+        const triggers = triggerElements(config);
+        const matches = {
+          desktop: matchMedia('(min-width: 992px)').matches,
+          aboveMobile: matchMedia('(min-width: 768px)').matches,
+          tablet: matchMedia('(min-width: 768px) and (max-width: 991px)').matches,
+          tabletDown: matchMedia('(max-width: 991px)').matches,
+          mobileLandscape: matchMedia('(min-width: 478px) and (max-width: 767px)').matches,
+          mobileDown: matchMedia('(max-width: 767px)').matches,
+          mobilePortrait: matchMedia('(max-width: 477px)').matches
+        };
+        if (!conditionMatches(config.condition, matches)) return 'The timeline is outside its configured screen size.';
+        if (!triggers.length) return 'No trigger matches this page.';
+        const manual = {...config, trigger: {...config.trigger, type: 'manual'}};
+        (config.trigger?.separate ? triggers : triggers.slice(0, 1)).forEach((trigger) => {
+          const timeline = buildTimeline(manual, trigger, null, matches);
+          timelines.push(timeline);
+          timeline.play();
+        });
+        return timelines.some((timeline) => timeline.getChildren().length) ? 'Playing unsaved timeline.' : 'No animations match this page and screen size.';
+      },
+      reverse() { timelines.forEach((timeline) => timeline.reverse()); },
+      reset
+    };
+    return;
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
   else init();
 })(window, document);
