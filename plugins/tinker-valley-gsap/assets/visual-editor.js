@@ -18,7 +18,9 @@
     if (text) el.textContent = text;
     return el;
   };
-  const list = make('datalist');
+  function attachPickers(app) {
+  const document = app.ownerDocument;
+  const list = document.createElement('datalist');
   list.id = 'tv-gsap-property-options';
   for (const [key, label] of Object.entries(properties)) {
     const option = make('option');
@@ -64,7 +66,7 @@
         const key = propertyKey();
         const lines = textarea.value.split('\n').filter((line) => line.split(':', 1)[0].trim() !== key);
         textarea.value = [...lines, `${key}: ${value.value.trim()}`].filter(Boolean).join('\n');
-        textarea.dispatchEvent(new Event('input', {bubbles: true}));
+        textarea.dispatchEvent(new document.defaultView.Event('input', {bubbles: true}));
         property.value = '';
         value.value = '';
         update();
@@ -81,9 +83,12 @@
   const steps = app.querySelector('[data-step-list]');
   new MutationObserver(installPickers).observe(steps, {childList: true});
   installPickers();
+  }
+  attachPickers(app);
 
   const panel = app.querySelector('#tv-gsap-preview');
   const toggle = app.querySelector('[data-visual-toggle]');
+  if (!toggle) return;
   const preview = setupPreview(panel, () => app.tvGsapEditor.read());
   toggle.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
@@ -133,9 +138,8 @@
     const summary = doc.createElement('summary');
     summary.textContent = 'GSAP Animator';
     bar.append(summary, floating);
-    floating.insertAdjacentHTML('afterbegin', '<nav class="tv-workspace-actions" aria-label="Timelines"><button type="button" data-manage="timelines">All timelines</button><button type="button" data-manage="newTimeline">Add timeline</button><button type="button" data-manage="editTimeline">Edit original timeline</button></nav><p data-workspace-state role="status"></p>');
-    const manager = doc.createElement('iframe');
-    manager.title = 'WordPress timeline manager';
+    floating.insertAdjacentHTML('afterbegin', '<div class="tv-workspace-actions"><label>Timeline<select data-workspace-timelines></select></label><button type="button" data-workspace-new>Add timeline</button></div><p data-workspace-state role="status"></p>');
+    const manager = doc.createElement('div');
     manager.className = 'tv-workspace-manager';
     const editorPanel = doc.createElement('details');
     editorPanel.className = 'tv-workspace-editor';
@@ -147,6 +151,10 @@
     const state = floating.querySelector('[data-workspace-state]');
     const parentEditor = app.tvGsapEditor;
     let currentEditor = null;
+    let activeId = Number(panel.dataset.postId);
+    let savedConfig = parentEditor.read();
+    let savedTitle = document.querySelector('#title')?.value || '';
+    let pending = false;
     let lastShared = parentEditor.read();
     let sameTimeline = true;
     const preview = setupPreview(floating, () => (currentEditor || parentEditor).read(), site);
@@ -168,32 +176,111 @@
       workspace.clearInterval(syncTimer);
       preview.unbindEditor(app);
     }, {once: true});
-    manager.addEventListener('load', () => {
-      currentEditor = null;
+    const credentials = app.querySelector('[data-workspace-api]').dataset;
+    const timelineList = floating.querySelector('[data-workspace-timelines]');
+    const editor = doc.importNode(app, true);
+    editor.querySelectorAll('[data-visual-toggle], [data-preview-window], [data-preview-window-status], #tv-gsap-preview, .tv-selector-help, .tv-property-picker, #tv-gsap-property-options').forEach(el => el.remove());
+    editor.querySelector('[data-step-list]').replaceChildren();
+    editor.dataset.config = parentEditor.read();
+    editor.insertAdjacentHTML('afterbegin', '<div class="tv-workspace-save"><label><span>Timeline name</span><input data-workspace-title required></label><div class="tv-workspace-actions"><button type="button" data-save>Save</button><button type="button" data-publish>Publish</button><button type="button" data-trash>Move to Trash</button></div></div>');
+    manager.append(editor);
+    const title = editor.querySelector('[data-workspace-title]');
+    title.id = 'title';
+    title.value = savedTitle;
+    const request = async (mode, fields = {}) => {
+      const response = await fetch(credentials.workspaceApi, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: new URLSearchParams({action: 'tv_gsap_workspace', nonce: credentials.workspaceNonce, mode, ...fields})
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(typeof result.data === 'string' ? result.data : 'WordPress could not complete the request.');
+      return result.data;
+    };
+    async function refreshList() {
+      const items = await request('list');
+      timelineList.replaceChildren();
+      if (!items.some(item => item.id === activeId)) timelineList.add(new workspace.Option(activeId ? title.value || 'Current timeline' : 'Unsaved timeline', activeId));
+      items.forEach(item => timelineList.add(new workspace.Option(`${item.title || 'Untitled'} · ${item.status}`, item.id)));
+      timelineList.value = String(activeId);
+    }
+    function useTimeline(item) {
+      activeId = item.id;
+      savedTitle = item.title;
+      sameTimeline = activeId === Number(panel.dataset.postId);
+      title.value = item.title;
+      currentEditor.write(JSON.stringify(item.config));
+      savedConfig = currentEditor.read();
+      if (sameTimeline) lastShared = savedConfig;
+      editor.querySelector('[data-trash]').disabled = !activeId;
+      editor.querySelector('[data-publish]').hidden = item.status === 'publish';
       preview.clearSelection();
-      const editor = manager.contentDocument?.querySelector('#tv-gsap-app');
-      if (!editor?.tvGsapEditor) {
-        state.textContent = 'Open a timeline to play its settings in the site preview.';
-        return;
-      }
-      currentEditor = editor.tvGsapEditor;
-      editor.closest('form')?.addEventListener('submit', syncEditors);
-      sameTimeline = editor.querySelector('#tv-gsap-preview')?.dataset.postId === panel.dataset.postId;
-      if (sameTimeline) {
-        lastShared = parentEditor.read();
-        currentEditor.write(lastShared);
-      }
-      preview.bindEditor(editor);
-      state.textContent = sameTimeline
-        ? 'Timeline settings sync with the original editor. Use Update or Publish to save.'
-        : 'Editing a different timeline. Use Update or Publish here to save.';
-    });
-    floating.querySelectorAll('[data-manage]').forEach((button) => button.addEventListener('click', () => {
+    }
+    async function run(action) {
+      if (pending || !currentEditor) return;
+      pending = true;
+      editor.setAttribute('aria-busy', 'true');
+      try { await action(); }
+      catch (error) { state.textContent = error.message; }
+      finally { pending = false; editor.removeAttribute('aria-busy'); timelineList.value = String(activeId); }
+    }
+    const switchTimeline = (id) => run(async () => {
+      if (!sameTimeline && (savedConfig !== currentEditor.read() || title.value !== savedTitle)
+        && !workspace.confirm('Discard unsaved changes to this timeline?')) return;
       syncEditors();
-      manager.src = panel.dataset[button.dataset.manage];
+      const item = await request(id ? 'get' : 'new', {id});
+      if (id === Number(panel.dataset.postId)) {
+        item.config = JSON.parse(parentEditor.read());
+        item.title = document.querySelector('#title')?.value || item.title;
+      }
+      useTimeline(item);
+      await refreshList();
       editorPanel.open = true;
+      state.textContent = sameTimeline ? 'Settings sync with the original editor.' : 'Save or publish this timeline in the panel.';
+    });
+    timelineList.addEventListener('change', () => switchTimeline(Number(timelineList.value)));
+    floating.querySelector('[data-workspace-new]').addEventListener('click', () => switchTimeline(0));
+    [false, true].forEach(publish => editor.querySelector(publish ? '[data-publish]' : '[data-save]').addEventListener('click', () => run(async () => {
+      if (!title.value.trim()) { title.focus(); throw new Error('Enter a timeline name before saving.'); }
+      syncEditors();
+      const item = await request('save', {id: activeId, title: title.value, config: currentEditor.read(), publish: publish ? '1' : ''});
+      if (sameTimeline) {
+        const originalTitle = document.querySelector('#title');
+        if (originalTitle) originalTitle.value = item.title;
+      }
+      useTimeline(item);
+      if (sameTimeline) { parentEditor.write(savedConfig); lastShared = savedConfig; }
+      await refreshList();
+      state.textContent = publish ? 'Timeline published.' : 'Timeline saved.';
+    })));
+    editor.querySelector('[data-trash]').addEventListener('click', () => run(async () => {
+      if (!activeId || !workspace.confirm(`Move “${title.value || 'Untitled'}” to Trash?`)) return;
+      const blank = await request('new');
+      await request('trash', {id: activeId});
+      useTimeline(blank);
+      await refreshList();
+      state.textContent = 'Timeline moved to Trash.';
     }));
-    if (panel.dataset.editTimeline) manager.src = panel.dataset.editTimeline;
+    editor.addEventListener('input', (event) => {
+      if (event.target === title && sameTimeline) {
+        const originalTitle = document.querySelector('#title');
+        if (originalTitle) originalTitle.value = title.value;
+      }
+    });
+    Promise.resolve().then(async () => {
+      window.TVGSAPInitializeEditor(editor);
+      attachPickers(editor);
+      currentEditor = editor.tvGsapEditor;
+      currentEditor.write(parentEditor.read());
+      savedConfig = currentEditor.read();
+      preview.bindEditor(editor);
+      editorPanel.open = true;
+      const items = await request('list');
+      const original = items.find(item => item.id === activeId);
+      editor.querySelector('[data-publish]').hidden = original?.status === 'publish';
+      await refreshList();
+      state.textContent = 'Settings sync with the original editor.';
+    }).catch(error => { state.textContent = error.message; });
   }
 
   function setupPreview(panel, read, site = panel.querySelector('.tv-preview-viewport')) {

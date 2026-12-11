@@ -1,8 +1,10 @@
 (function () {
   'use strict';
 
-  const app = document.querySelector('#tv-gsap-app');
+  function initialize(app) {
   if (!app) return;
+  const document = app.ownerDocument;
+  const window = document.defaultView;
 
   let config;
   try { config = JSON.parse(app.dataset.config || '{}'); } catch (_) { config = {}; }
@@ -277,4 +279,7 @@
     window.setTimeout(() => { if (status) status.textContent = ''; }, 2000);
   });
   render();
+  }
+  window.TVGSAPInitializeEditor = initialize;
+  initialize(document.querySelector('#tv-gsap-app'));
 })();

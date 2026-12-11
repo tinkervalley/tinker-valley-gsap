@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.8
+ * Version: 0.8.9
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.8' );
+define( 'TV_GSAP_VERSION', '0.8.9' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -30,6 +30,7 @@ final class TV_GSAP_Animator {
 		add_action( 'save_post_' . self::POST_TYPE, array( $this, 'save_timeline' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_assets' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
+		add_action( 'wp_ajax_tv_gsap_workspace', array( $this, 'workspace_request' ) );
 		add_action( 'admin_post_tv_gsap_import', array( $this, 'import_timeline' ) );
 		add_action( 'admin_post_tv_gsap_export_all', array( $this, 'export_all' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'frontend_assets' ) );
@@ -414,6 +415,7 @@ final class TV_GSAP_Animator {
 		$config['name'] = $post->post_title ? $post->post_title : __( 'New Timeline', 'tv-gsap' );
 		?>
 		<div id="tv-gsap-app" data-config="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+			<div hidden data-workspace-api="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-workspace-nonce="<?php echo esc_attr( wp_create_nonce( 'tv_gsap_workspace' ) ); ?>"></div>
 			<button type="button" class="button" data-visual-toggle aria-expanded="false" aria-controls="tv-gsap-preview">Open visual preview</button>
 			<button type="button" class="button" data-preview-window>Open full-width preview</button>
 			<span data-preview-window-status role="status"></span>
@@ -458,11 +460,18 @@ final class TV_GSAP_Animator {
 					<label><span>Start</span><input data-path="scrollTrigger.start"></label>
 					<label><span>End</span><input data-path="scrollTrigger.end"></label>
 					<label><span>Toggle actions</span><input data-path="scrollTrigger.toggleActions"></label>
-					<label><span>Scrub</span><input data-path="scrollTrigger.scrub" placeholder="false, true, or seconds"></label>
+					<label><span>Scrub / scroll smoothing</span><input data-path="scrollTrigger.scrub" list="tv-gsap-scrub-options" placeholder="Off, direct, or seconds"><small>Try <code>0.5</code> for a short catch-up time. <code>true</code> follows scroll directly, and <code>false</code> turns scrub off.</small></label>
 					<label class="tv-check"><input type="checkbox" data-path="scrollTrigger.pin"> Pin</label>
 					<label class="tv-check"><input type="checkbox" data-path="scrollTrigger.markers"> Markers</label>
 				</div>
 			</details>
+			<datalist id="tv-gsap-scrub-options">
+				<option value="false" label="Off"></option>
+				<option value="true" label="Direct"></option>
+				<option value="0.25" label="Light smoothing · 0.25 s"></option>
+				<option value="0.5" label="Medium smoothing · 0.5 s"></option>
+				<option value="1" label="Slow catch-up · 1 s"></option>
+			</datalist>
 
 			<div class="tv-heading"><div><h3><?php esc_html_e( 'Animations', 'tv-gsap' ); ?></h3><p><?php esc_html_e( 'Animations run in the order shown below.', 'tv-gsap' ); ?></p></div><button type="button" class="button button-primary" data-add-step>+ <?php esc_html_e( 'Add animation', 'tv-gsap' ); ?></button></div>
 			<div data-step-list></div>
@@ -650,6 +659,53 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 			</details>
 		</div>
 		<?php
+	}
+
+	public function workspace_request() {
+		check_ajax_referer( 'tv_gsap_workspace', 'nonce' );
+		$type = get_post_type_object( self::POST_TYPE );
+		if ( ! current_user_can( $type->cap->edit_posts ) ) wp_send_json_error( 'Access denied.', 403 );
+		$mode = sanitize_key( $_POST['mode'] ?? '' );
+		$id = absint( $_POST['id'] ?? 0 );
+		if ( 'list' === $mode ) {
+			$posts = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future' ), 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC' ) );
+			$items = array();
+			foreach ( $posts as $post ) {
+				if ( current_user_can( 'edit_post', $post->ID ) ) $items[] = array( 'id' => $post->ID, 'title' => $post->post_title, 'status' => $post->post_status );
+			}
+			wp_send_json_success( $items );
+		}
+		$post = $id ? get_post( $id ) : null;
+		if ( $id && ( ! $post || self::POST_TYPE !== $post->post_type || ! current_user_can( 'edit_post', $id ) ) ) wp_send_json_error( 'Timeline unavailable.', 403 );
+		if ( 'trash' === $mode && $post ) {
+			if ( ! current_user_can( 'delete_post', $id ) || ! EMPTY_TRASH_DAYS ) wp_send_json_error( 'Trash is unavailable for this timeline.', 403 );
+			if ( ! wp_trash_post( $id ) ) wp_send_json_error( 'Could not move the timeline to Trash.', 500 );
+			wp_send_json_success();
+		}
+		if ( 'save' === $mode ) {
+			if ( ! $post && ! current_user_can( $type->cap->create_posts ) ) wp_send_json_error( 'You cannot create timelines.', 403 );
+			if ( $post && 'trash' === $post->post_status ) wp_send_json_error( 'This timeline is in Trash.', 409 );
+			$config = json_decode( wp_unslash( $_POST['config'] ?? '' ), true );
+			if ( ! is_array( $config ) || ! is_array( $config['steps'] ?? null ) ) wp_send_json_error( 'Invalid timeline settings.', 400 );
+			unset( $config['name'], $config['id'] );
+			$data = array( 'post_type' => self::POST_TYPE, 'post_title' => sanitize_text_field( wp_unslash( $_POST['title'] ?? '' ) ), 'meta_input' => array( self::META_KEY => $this->sanitize_config( $this->restore_config_keys( $config ) ) ) );
+			if ( $post ) $data['ID'] = $id;
+			else $data['post_status'] = 'draft';
+			if ( ! empty( $_POST['publish'] ) ) {
+				if ( ! current_user_can( $type->cap->publish_posts ) ) wp_send_json_error( 'You cannot publish timelines.', 403 );
+				$data['post_status'] = 'publish';
+			}
+			$id = wp_insert_post( wp_slash( $data ), true );
+			if ( is_wp_error( $id ) || ! $id ) wp_send_json_error( 'Could not save the timeline.', 500 );
+			$post = get_post( $id );
+		}
+		if ( ! $post && 'new' !== $mode ) wp_send_json_error( 'Timeline unavailable.', 404 );
+		$config = $this->default_config();
+		if ( $post ) {
+			$stored = get_post_meta( $post->ID, self::META_KEY, true );
+			if ( is_array( $stored ) ) $config = wp_parse_args( $this->restore_config_keys( $stored ), $config );
+		}
+		wp_send_json_success( array( 'id' => $post ? $post->ID : 0, 'title' => $post ? $post->post_title : '', 'status' => $post ? $post->post_status : 'draft', 'config' => $config ) );
 	}
 
 	public function save_timeline( $post_id ) {

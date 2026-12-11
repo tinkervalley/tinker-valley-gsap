@@ -46,4 +46,11 @@
 .tv-workspace-actions{display:flex;flex-wrap:wrap;gap:6px}
 .tv-workspace-editor{left:12px;bottom:12px}
 .tv-workspace-editor[open]{width:min(860px,calc(100vw - 24px));z-index:2}
-.tv-workspace-manager{display:block;width:100%;height:min(70vh,850px);border:0;border-top:1px solid #ddd;border-radius:0 0 8px 8px}
+.tv-workspace-manager{display:block;width:100%;max-height:min(72vh,850px);overflow:auto;box-sizing:border-box;padding:12px;border-top:1px solid #ddd}
+.tv-workspace-editor[open]{width:min(570px,calc(100vw - 24px))}
+.tv-workspace-manager .tv-toolbar,.tv-workspace-manager .tv-grid,.tv-workspace-manager .tv-step-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tv-workspace-manager .tv-step-actions{flex-wrap:wrap}
+.tv-workspace-save{display:grid;gap:8px;margin-bottom:12px}
+.tv-workspace-manager button,.tv-workspace-manager .button{color:#172033;cursor:pointer}
+.tv-workspace-manager [aria-busy="true"]{pointer-events:none}
+.tv-workspace-actions select{display:block;max-width:230px}
