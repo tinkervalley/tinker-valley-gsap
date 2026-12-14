@@ -26,6 +26,22 @@ const base='plugins/gsap-visual/';
     await page.addScriptTag({path:base+'assets/editor.js'});
     const act=k=>page.locator('[data-act='+k+']').click();
     const input=(k,v)=>page.locator('[data-path="'+k+'"]').fill(v);
+    await page.evaluate(()=>document.body.insertAdjacentHTML('afterbegin',`
+      <div id="bricks-toolbar" style="position:fixed;inset:0 0 auto;height:46px;display:flex"><div class="group left"></div></div>
+      <div id="bricks-panel" style="position:fixed;left:0;top:46px;bottom:0;width:285px"></div>`));
+    const launcher=page.locator('#bricks-toolbar [data-act=open]');
+    await launcher.click();
+    const sidebar=page.locator('tv-gsap-visual aside');
+    assert.deepEqual(await sidebar.boundingBox(),await page.locator('#bricks-panel').boundingBox());
+    await page.evaluate(()=>{
+      document.querySelector('#bricks-panel').style.width='315px';
+      document.querySelector('#bricks-toolbar').replaceChildren();
+    });
+    await page.waitForFunction(()=>document.querySelector('tv-gsap-visual').shadowRoot.querySelector('aside').offsetWidth===315);
+    assert.equal(await page.locator('tv-gsap-launcher').count(),1);
+    assert.equal(await launcher.getAttribute('aria-pressed'),'true');
+    await launcher.click();
+    assert.equal(await sidebar.count(),0);
     await act('open');await act('new');await input('item.title','Hero reveal');
     await input('t.selector','.hero');await act('add');
     await input('s.name','Fade');

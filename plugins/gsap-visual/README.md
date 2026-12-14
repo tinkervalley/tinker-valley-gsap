@@ -1,9 +1,9 @@
-# GSAP Visual 0.1.1 — staging preview
+# GSAP Visual 0.1.2 — staging preview
 
 A standalone Bricks workspace by Tinker Valley. No GSAP Animator dependency or custom post type. Requires PHP 7.4+, Bricks and an administrator with manage_options and unfiltered_html. Only import trusted animation files.
 
 1. On staging, export your Animator library before deactivating Animator. Do not uninstall it. If both plugins are enabled, Visual pauses itself.
-2. Install and activate GSAP Visual. Open Edit with Bricks, then **GSAP Visual** at bottom right. The drawer and dock float above the existing canvas.
+2. Install and activate GSAP Visual. Open Edit with Bricks, then **GSAP Visual** in the top toolbar (timeline icon on smaller screens). The sidebar covers the Bricks panel and follows its width. The timeline floats over the bottom of the canvas.
 3. Import single Animator JSON files or an Export All bundle. Imported timelines start as drafts. Save writes the entire library to the site's tvgv_library_v1 option, separately from Bricks Save. Refreshing before saving discards changes.
 4. Choose a timeline to edit settings. Click + Animation or a track to inspect it. Choose a scope for each target, e.g. siblings with selector .card >> span, h3. Pick from canvas changes that row to document scope. Open Scopes & data selectors for a nested menu walkthrough. Use Custom for unlisted properties or eases. SplitText derives its types from Animate and Mask.
 5. Drag a bar to set an absolute position, drag its right edge to change duration. Click or drag the ruler to seek. Reset restores the canvas. Preview is manual; verify scroll, hover and click behavior on the frontend. Bars represent base durations; stagger, repeats and responsive conditions can make the actual sequence longer or shorter.

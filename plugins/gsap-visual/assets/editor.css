@@ -1,9 +1,8 @@
 :host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483600;color-scheme:dark;--panel:#191d24;--line:#343a46;--accent:#b2f378;--side:clamp(280px,23vw,350px);font:13px/1.45 system-ui,sans-serif;color:#e3e7ef}
 *{box-sizing:border-box}
-aside,main,.launch{pointer-events:auto;position:absolute;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 26px #0004;border-radius:10px;overflow:hidden}
-.launch{right:20px;bottom:24px;background:var(--accent);color:#17230f;font-weight:700;padding:10px 15px}
-aside{top:52px;bottom:10px;left:9px;width:var(--side);display:flex;flex-direction:column}
-main{bottom:10px;left:calc(var(--side) + 16px);right:9px;height:clamp(190px,30vh,400px);display:flex;flex-direction:column}
+aside,main{pointer-events:auto;position:absolute;background:var(--panel);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+aside{top:var(--side-top);bottom:var(--side-bottom);left:var(--side-left);width:var(--side)}
+main{bottom:10px;left:calc(var(--side-left) + var(--side) + 8px);right:9px;height:clamp(190px,30vh,400px);border-radius:10px;box-shadow:0 8px 26px #0004}
 main.fold{height:50px}
 header,nav,footer,.row{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line)}
 header,aside nav,footer{justify-content:space-between}

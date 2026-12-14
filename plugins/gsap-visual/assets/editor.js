@@ -303,8 +303,52 @@ Back: data-menu-back="products"</pre>
   function changeView(next,index=-1) {
     reset(); item=next; selected=index; render(); $('.fields').scrollTop=0;
   }
-  function launch() {
-    app.innerHTML=button('open','◩  GSAP Visual','launch');
+  // Keep the launcher outside the workspace so Bricks can replace its toolbar
+  // without losing the active animation, unsaved edits or preview state.
+  const slot = document.createElement('tv-gsap-launcher');
+  const launcher = slot.attachShadow({mode:'open'});
+  launcher.innerHTML = `<style>
+    :host{display:inline-flex;flex:0 0 auto;align-self:center;margin:0 6px}
+    :host([fallback]){position:fixed;top:6px;left:8px;z-index:2147483601}
+    button{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;
+      font:600 12px/1 system-ui;color:#b2f378;background:#222d29;border:0;
+      border-radius:5px;padding:0 9px;height:28px}
+    button:hover,button[aria-pressed=true]{background:#b2f378;color:#15230f}
+    button:focus-visible{outline:2px solid currentColor}
+    @media(max-width:1199px){span{display:none}}
+  </style><button type="button" data-act="open" aria-label="GSAP Visual" title="GSAP Visual" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M1 2h10v3H1zM5 7h10v3H5zM2 12h6v3H2z"/>
+    </svg><span>GSAP Visual</span></button>`;
+  const toggle = launcher.querySelector('button');
+  toggle.addEventListener('click',event=>{
+    event.stopPropagation();
+    if (busy) return;
+    action($('aside') ? 'close' : 'open').catch(error=>alert('GSAP Visual: '+error.message));
+  });
+  let panel, toolbar;
+  function alignPanel() {
+    const rect = panel?.getBoundingClientRect();
+    const expanded = rect && rect.width > 100 && rect.height > 0 && rect.right > 0;
+    const top = toolbar?.getBoundingClientRect().bottom || 0;
+    host.style.setProperty('--side-top',(expanded ? Math.max(top,rect.top) : top || 44)+'px');
+    host.style.setProperty('--side-left',(expanded ? Math.max(0,rect.left) : 0)+'px');
+    host.style.setProperty('--side-bottom',(expanded ? Math.max(0,innerHeight-rect.bottom) : 0)+'px');
+    if (expanded) host.style.setProperty('--side',rect.width+'px');
+  }
+  const resize = new ResizeObserver(alignPanel);
+  function dock() {
+    const bar = document.getElementById('bricks-toolbar');
+    const side = document.getElementById('bricks-panel');
+    const group = bar?.querySelector('.group.left, .toolbar-left, [data-group="left"]') || bar;
+    if (toolbar===bar && panel===side && slot.parentNode===(group||document.body)) return;
+    toolbar=bar; panel=side;
+    resize.disconnect();
+    if (toolbar) resize.observe(toolbar);
+    if (panel) resize.observe(panel);
+    slot.toggleAttribute('fallback',!group);
+    (group || document.body).append(slot);
+    alignPanel();
   }
   function download() {
     const obj = item ? {...item.config,name:item.title} : {format:'tinker-valley-gsap',timelines:library.items};
@@ -325,12 +369,16 @@ Back: data-menu-back="products"</pre>
     switch(key) {
       case 'open':
         busy=true;
-        try { library=await request(); library.items.forEach(normalize); changeView(null); }
+        try {
+          library=await request(); library.items.forEach(normalize);
+          alignPanel(); changeView(null); toggle.setAttribute('aria-pressed','true');
+        }
         finally { busy=false; }
         return;
       case 'close':
         if (dirty && !confirm('Discard unsaved GSAP Visual changes?')) return;
-        dirty=false; reset(); item=null; selected=-1; launch(); return;
+        dirty=false; reset(); item=null; selected=-1;
+        app.replaceChildren(); toggle.setAttribute('aria-pressed','false'); return;
       case 'save': {
         if (library.items.some(i=>!i.title.trim())) throw Error('Name each timeline before saving.');
         reset(); busy=true; app.inert=true;
@@ -489,5 +537,7 @@ Back: data-menu-back="products"</pre>
   }
   app.addEventListener('pointermove',move);
   app.addEventListener('lostpointercapture',()=>{drag=null;});
-  launch();
+  dock();
+  new MutationObserver(dock).observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('resize',alignPanel);
 })();
