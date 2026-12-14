@@ -134,7 +134,7 @@ Back: data-menu-back="products"</pre>
       <pre>[data-menu="{trigger.targetMenu}"]</pre>
       <p>Timeline reverse selector:</p>
       <pre>[data-menu-back="{trigger.targetMenu}"]</pre>
-      <p>Each Back button reverses only its own panel. Use unique keys across the page. The builder previews all matches; test clicks on the frontend.</p>
+      <p>Each Back button reverses only its own panel. Use unique keys across the page. Hover playback previews the first trigger. Test clicks on the frontend.</p>
       <p>data-target-menu becomes targetMenu. You can also read a raw attribute, e.g. <code>#{trigger.attr:aria-controls}</code>.</p>
     </details>`;
   }
@@ -198,6 +198,7 @@ Back: data-menu-back="products"</pre>
       choice('property','Property',properties,'','Choose property')+'<input placeholder="Value, e.g. var(--hover-bg)" id="val">'+
       button('prop','+ Set property')+
       (s.method==='flip'?'': '<h3>SplitText</h3>'+check('s.splitText.enabled','Split text')+
+        (s.splitText.enabled ? '<p>Properties apply to the split text, not its container. Turn this off to animate the card itself.</p>' : '')+
         (s.splitText.enabled ? field('s.splitText.target','Animate',['chars','words','lines'])+field('s.splitText.mask','Mask',['','chars','words','lines'])+check('s.splitText.autoSplit','Auto split') : ''))+
       '<hr>'+button('copy','Duplicate')+button('remove','Remove','danger');
   }
@@ -276,7 +277,8 @@ Back: data-menu-back="products"</pre>
     clearHighlights();
     if (!preview || preview!==api) {
       preview = api;
-      message(api.play(item.config));
+      const result = api.play(item.config);
+      message(item.config.trigger.type==='hover' && result.startsWith('Playing') ? 'Previewing the first hover trigger.' : result);
       if (api.duration()>duration) tracks();
     }
     return api;
@@ -305,22 +307,19 @@ Back: data-menu-back="products"</pre>
   }
   // Keep the launcher outside the workspace so Bricks can replace its toolbar
   // without losing the active animation, unsaved edits or preview state.
-  const slot = document.createElement('tv-gsap-launcher');
-  const launcher = slot.attachShadow({mode:'open'});
-  launcher.innerHTML = `<style>
-    :host{display:inline-flex;flex:0 0 auto;align-self:center;margin:0 6px}
-    :host([fallback]){position:fixed;top:6px;left:8px;z-index:2147483601}
-    button{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;
-      font:600 12px/1 system-ui;color:#b2f378;background:#222d29;border:0;
-      border-radius:5px;padding:0 9px;height:28px}
-    button:hover,button[aria-pressed=true]{background:#b2f378;color:#15230f}
-    button:focus-visible{outline:2px solid currentColor}
-    @media(max-width:1199px){span{display:none}}
-  </style><button type="button" data-act="open" aria-label="GSAP Visual" title="GSAP Visual" aria-pressed="false">
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  const slot = document.createElement('li');
+  slot.className = 'tv-gsap-launcher';
+  slot.setAttribute('data-balloon','GSAP Visual');
+  slot.setAttribute('data-balloon-pos','down');
+  slot.innerHTML = `<button type="button" class="toolbar-control" data-act="open" aria-label="GSAP Visual" title="GSAP Visual" aria-pressed="false">
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
       <path d="M1 2h10v3H1zM5 7h10v3H5zM2 12h6v3H2z"/>
-    </svg><span>GSAP Visual</span></button>`;
-  const toggle = launcher.querySelector('button');
+    </svg></button>`;
+  const toggle = slot.querySelector('button');
+  function setActive(active) {
+    slot.classList.toggle('active',active);
+    toggle.setAttribute('aria-pressed',String(active));
+  }
   toggle.addEventListener('click',event=>{
     event.stopPropagation();
     if (busy) return;
@@ -338,16 +337,19 @@ Back: data-menu-back="products"</pre>
   }
   const resize = new ResizeObserver(alignPanel);
   function dock() {
-    const bar = document.getElementById('bricks-toolbar');
-    const side = document.getElementById('bricks-panel');
-    const group = bar?.querySelector('.group.left, .toolbar-left, [data-group="left"]') || bar;
-    if (toolbar===bar && panel===side && slot.parentNode===(group||document.body)) return;
+    const bar = document.querySelector('.bricks-toolbar.toolbar-top') ||
+      document.querySelector('#bricks-toolbar, .bricks-toolbar:not(.toolbar-left):not(.toolbar-right):not(.toolbar-bottom)');
+    const side = document.getElementById('bricks-panel') || document.querySelector('.bricks-side-dock-body .bricks-panel');
+    const group = bar?.querySelector('.group-wrapper.start:not(.is-hidden):not(.is-empty)') ||
+      bar?.querySelector('.group-wrapper:not(.is-hidden):not(.is-empty), .group.left, .toolbar-left, [data-group="left"]') ||
+      bar?.querySelector('ul:not(.is-hidden)') || bar;
+    if (toolbar===bar && panel===side && slot.parentNode===group) return;
     toolbar=bar; panel=side;
     resize.disconnect();
     if (toolbar) resize.observe(toolbar);
     if (panel) resize.observe(panel);
-    slot.toggleAttribute('fallback',!group);
-    (group || document.body).append(slot);
+    if (group) group.append(slot);
+    else slot.remove();
     alignPanel();
   }
   function download() {
@@ -371,14 +373,14 @@ Back: data-menu-back="products"</pre>
         busy=true;
         try {
           library=await request(); library.items.forEach(normalize);
-          alignPanel(); changeView(null); toggle.setAttribute('aria-pressed','true');
+          alignPanel(); changeView(null); setActive(true);
         }
         finally { busy=false; }
         return;
       case 'close':
         if (dirty && !confirm('Discard unsaved GSAP Visual changes?')) return;
         dirty=false; reset(); item=null; selected=-1;
-        app.replaceChildren(); toggle.setAttribute('aria-pressed','false'); return;
+        app.replaceChildren(); setActive(false); return;
       case 'save': {
         if (library.items.some(i=>!i.title.trim())) throw Error('Name each timeline before saving.');
         reset(); busy=true; app.inert=true;

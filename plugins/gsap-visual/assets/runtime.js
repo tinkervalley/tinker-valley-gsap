@@ -501,7 +501,9 @@
         if (!conditionMatches(config.condition, matches)) return 'The timeline is outside its configured screen size.';
         if (!triggers.length) return 'No trigger matches this page.';
         const manual = {...config, trigger: {...config.trigger, type: 'manual'}};
-        const previewTriggers = config.trigger?.separate ? triggers : triggers.slice(0, 1);
+        // Expanding every flex item together hides the effect of a single hover.
+        const single = !config.trigger?.separate || config.trigger.type === 'hover';
+        const previewTriggers = single ? triggers.slice(0, 1) : triggers;
         const seenTargets = new Set();
         previewTriggers.forEach((trigger) => {
           const flipTargets = (config.steps || []).filter(step => step.method === 'flip' && conditionMatches(step.condition, matches))
