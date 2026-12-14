@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.10
+ * Version: 0.8.11
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.10' );
+define( 'TV_GSAP_VERSION', '0.8.11' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -628,8 +628,8 @@ Every step must contain:
   "collapsed": false
 }
 
-Allowed methods: to, from, fromTo, set, flipGrid.
-For flipGrid, target the active grid item (trigger | &). Set step.flipSpan to 7, step.flipSiblings to ".product-type-card" and step.flipSiblingSpan to 3 for a 16-column grid. Use separate hover triggers with reverseOnLeave. Only duration, delay, ease and easeReverse in toVars apply. Leave flipSiblings blank to change only the target span.
+Allowed methods: to, from, fromTo, set, flip.
+For flip, use toVars for destination CSS (camelCase or kebab-case, include units) and duration, delay, ease, easeReverse. Flip animates layout position and size, not colors. Adjacent flip steps joined with < share the first step’s timing and one layout measurement. Example: trigger | & with gridColumn: span 7, then siblings | .product-type-card with gridColumn: span 3 at <.
 For to, place destination properties in toVars.
 For from, place the starting properties and timing in toVars; leave fromVars empty because the plugin passes toVars to GSAP .from().
 For fromTo, place starting properties in fromVars and destination/timing properties in toVars.

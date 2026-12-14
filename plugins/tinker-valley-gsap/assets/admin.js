@@ -156,10 +156,7 @@
         <div class="tv-step-grid">
           <label class="tv-wide"><span>Animation name</span><input data-field="name" value="${escapeHtml(step.name || '')}" placeholder="For example: Reveal menu panel"></label>
           <label><span>Screen condition</span><select data-field="condition">${conditionOptions(step.condition)}</select></label>
-          <label><span>Method</span><select data-field="method"><option value="to" ${step.method === 'to' ? 'selected' : ''}>.to()</option><option value="from" ${step.method === 'from' ? 'selected' : ''}>.from()</option><option value="fromTo" ${step.method === 'fromTo' ? 'selected' : ''}>.fromTo()</option><option value="set" ${step.method === 'set' ? 'selected' : ''}>.set()</option><option value="flipGrid" ${step.method === 'flipGrid' ? 'selected' : ''}>Flip — Grid</option></select></label>
-          <label data-grid-option><span>Target column span</span><input type="number" min="1" data-field="flipSpan" value="${escapeHtml(String(step.flipSpan ?? 7))}"></label>
-          <label data-grid-option><span>Sibling column span</span><input type="number" min="1" data-field="flipSiblingSpan" value="${escapeHtml(String(step.flipSiblingSpan ?? 3))}"></label>
-          <label class="tv-wide" data-grid-option><span>Sibling CSS selector (optional)</span><input data-field="flipSiblings" value="${escapeHtml(step.flipSiblings || '')}" placeholder=".product-type-card"><small>Use trigger | &amp; below with separate hover triggers. Leave this selector blank to keep other spans unchanged.</small></label>
+          <label><span>Method</span><select data-field="method"><option value="to" ${step.method === 'to' ? 'selected' : ''}>.to()</option><option value="from" ${step.method === 'from' ? 'selected' : ''}>.from()</option><option value="fromTo" ${step.method === 'fromTo' ? 'selected' : ''}>.fromTo()</option><option value="set" ${step.method === 'set' ? 'selected' : ''}>.set()</option><option value="flip" ${step.method === 'flip' ? 'selected' : ''}>Flip</option></select></label>
           <label><span>Timeline position</span><input data-field="position" value="${escapeHtml(step.position == null ? '>' : step.position)}" placeholder=">, <, +=0.2, label"></label>
           <label><span>Ease</span><select data-field="ease">${easeOptions(step.toVars?.ease || '')}</select></label>
           <label><span>Reverse ease</span><select data-field="easeReverse">${easeOptions(step.toVars?.easeReverse || '')}</select></label>
@@ -183,14 +180,10 @@
   function bindStep(element, index) {
     const step = config.steps[index];
     const updateMethod = () => {
-      const grid = step.method === 'flipGrid';
-      element.querySelectorAll('[data-grid-option]').forEach((label) => {
-        label.style.display = grid ? '' : 'none';
-        label.querySelector('input').disabled = !grid;
-      });
-      element.querySelectorAll('.tv-from, .tv-split').forEach((item) => item.style.display = grid ? 'none' : '');
-      element.querySelector('[data-field="toVars"]').closest('label').querySelector('span').textContent = grid
-        ? 'Flip timing — duration, delay, ease, easeReverse'
+      const flip = step.method === 'flip';
+      element.querySelectorAll('.tv-from, .tv-split').forEach((item) => item.style.display = flip ? 'none' : '');
+      element.querySelector('[data-field="toVars"]').closest('label').querySelector('span').textContent = flip
+        ? 'To properties — CSS layout changes, duration, delay, ease, easeReverse. Use < to combine Flip steps.'
         : (step.method === 'from' ? 'From' : 'To') + ' properties — duration, ease, easeReverse, stagger, transforms, CSS…';
     };
     updateMethod();
@@ -240,17 +233,7 @@
       else if (field === 'splitAuto') (step.splitText ||= {}).autoSplit = input.checked;
       else {
         step[field] = input.value;
-        if (field === 'method') {
-          if (step.method === 'flipGrid') {
-            step.flipSpan ??= 7;
-            step.flipSiblingSpan ??= 3;
-            if (!step.targets?.some((target) => target.selector)) {
-              step.targets = [{scope: 'trigger', selector: '&'}];
-              element.querySelector('[data-field="targets"]').value = targetsToText(step.targets);
-            }
-          }
-          updateMethod();
-        }
+        if (field === 'method') updateMethod();
         if (field === 'name') element.querySelector('header strong').textContent = input.value || `Animation ${index + 1}`;
       }
       sync();

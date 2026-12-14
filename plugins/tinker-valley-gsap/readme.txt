@@ -4,7 +4,7 @@ Tags: gsap, animation, bricks, scrolltrigger, splittext
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.8.10
+Stable tag: 0.8.11
 License: GPLv2 or later
 
 Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollTrigger and SplitText.
@@ -14,6 +14,9 @@ Visual GSAP timelines with scoped selector arrays, independent triggers, ScrollT
 Upload and activate the plugin, then create and publish timelines under GSAP Timelines in wp-admin.
 
 == Changelog ==
+
+= 0.8.11 =
+* Replaced grid-specific fields with Flip using CSS in To properties. Recreate old grid steps before upgrading.
 
 = 0.8.10 =
 * Added Flip grid-column span animations for a target and its siblings.

@@ -106,8 +106,8 @@ Every item in `steps` must use this structure:
 }
 
 Step rules:
-- `method`: `to`, `from`, `fromTo`, `set`, or `flipGrid`.
-- For `flipGrid`, target the active grid item. Set step-level `flipSpan` (positive integer), optional `flipSiblings` (CSS selector of siblings), and `flipSiblingSpan` (positive integer). Only timing properties duration, delay, ease and easeReverse apply in toVars. See examples/product-card-flip.json.
+- `method`: `to`, `from`, `fromTo`, `set`, or `flip`.
+- For flip, use toVars for destination CSS (camelCase or kebab-case, include units) and duration, delay, ease, easeReverse. Flip animates layout position and size, not colors. Adjacent flip steps joined with < share the first step’s timing and one layout measurement. Example: trigger | & with gridColumn: span 7, then siblings | .product-type-card with gridColumn: span 3 at <. See examples/product-card-flip.json.
 - For `to`, put destination properties in `toVars` and leave `fromVars` empty.
 - For `from`, put the starting properties in `toVars`; the plugin passes this object to GSAP `.from()`. Leave `fromVars` empty.
 - For `fromTo`, put starting properties in `fromVars` and destination/timing properties in `toVars`.

@@ -113,62 +113,110 @@
     return !condition || condition === 'all' || Boolean(matches?.[condition]);
   }
 
-  // One layout owner per grid. Capture the current visual positions before
-  // releasing a previous hover, even when its reverse is still running.
-  const gridOwners = new WeakMap();
-  function addGridFlip(timeline, targets, step, context, position) {
+  // Adjacent Flip steps at "<" share one before/after measurement.
+  function groupSteps(steps, matches) {
+    const groups = [];
+    for (const step of steps) {
+      if (!conditionMatches(step.condition, matches)) continue;
+      const previous = groups[groups.length - 1];
+      if (step.method === 'flip' && previous?.[0].method === 'flip' &&
+          (step.position === '<' || (step.position != null && step.position !== '' &&
+           Number(step.position) === Number(previous[0].position)))) {
+        previous.push(step);
+      } else groups.push([step]);
+    }
+    return groups;
+  }
+
+  function cssChanges(vars) {
+    // Let the browser expand shorthands so reversing restores each longhand.
+    const style = document.createElement('div').style;
+    for (const [key, value] of Object.entries(vars)) {
+      if (['duration', 'delay', 'ease', 'easeReverse', 'stagger'].includes(key)) continue;
+      const property = key.startsWith('--') ? key : key.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+      style.setProperty(property, String(value));
+    }
+    return Array.from(style, key => [key, style.getPropertyValue(key)]);
+  }
+
+  const flipOwners = new WeakMap();
+  function addFlip(timeline, group, context, position) {
     if (!Flip) { console.warn('[TV GSAP] Flip is unavailable.'); return; }
-    const span = Number(step.flipSpan ?? 7);
-    const other = Number(step.flipSiblingSpan ?? 3);
-    const selector = expandSelector(step.flipSiblings || '', context).trim();
-    if (![span, ...(selector ? [other] : [])].every(n => Number.isInteger(n) && n > 0)) return;
-    const grids = unique(targets.map(item => item.parentElement));
-    const players = grids.map(grid => {
-      let animation, saved, previous = 0;
-      const release = () => {
-        if (gridOwners.get(grid) !== release) return;
-        animation.progress(1).kill();
-        saved.forEach(([style, key, value, priority]) => style.setProperty(key, value, priority));
-        gridOwners.delete(grid);
-        animation = saved = null;
-      };
-      context.gridCleanups.push(release);
-      return progress => {
-        const reversing = progress < previous;
-        previous = progress;
-        if (progress <= 0) return release();
-        if (!animation) {
-          if (reversing) return;
-          const items = Array.from(grid.children).filter(item => item instanceof HTMLElement);
-          const siblings = selector ? safeQuery(grid, selector) : [];
-          const state = Flip.getState(items, {kill: false});
-          gridOwners.get(grid)?.();
-          saved = [];
-          items.forEach(item => {
-            const columns = targets.includes(item) ? span : siblings.includes(item) ? other : 0;
-            if (!columns) return;
-            const style = item.style;
-            for (const key of ['grid-column-start', 'grid-column-end']) {
-              saved.push([style, key, style.getPropertyValue(key), style.getPropertyPriority(key)]);
-            }
-            style.gridColumn = 'span ' + columns;
-          });
-          animation = Flip.from(state, {paused: true, scale: true, duration: 1, ease: 'none'});
-          gridOwners.set(grid, release);
-        }
-        animation.progress(progress);
-      };
-    });
-    const {duration = 0.6, delay = 0, ease = 'power2.out', easeReverse} = step.toVars || {};
-    // Drive Flip from the parent playhead, including scrub, seeks and reverse.
+    const changes = new Map();
+    for (const step of group) {
+      const properties = cssChanges(step.toVars || {});
+      for (const target of resolveTargets(step.targets, context)) {
+        if (!target.style) continue;
+        if (!changes.has(target)) changes.set(target, []);
+        changes.get(target).push(...properties);
+      }
+    }
+    const targets = Array.from(changes.keys());
+    if (!targets.length) return;
+    context.animationTargets.push(...targets);
+    let animation, previous = 0;
+    const saved = [];
+    let dimensions = [];
+    const restoreDimensions = () => dimensions.forEach(([style, key, value, priority]) => style.setProperty(key, value, priority));
+    const release = () => {
+      if (!animation) return;
+      animation.progress(1).kill();
+      restoreDimensions();
+      animation = null;
+      saved.reverse().forEach(([style, key, value, priority]) => style.setProperty(key, value, priority));
+      saved.length = 0;
+      targets.forEach(target => {
+        if (flipOwners.get(target)?.release === release) flipOwners.delete(target);
+      });
+    };
+    context.flipCleanups.push(release);
     const proxy = {get amount() { return 0; }, set amount(value) {
-      players.forEach(render => render(value));
+      const reversing = value < previous;
+      previous = value;
+      if (value <= 0) return release();
+      if (!animation) {
+        if (reversing) return;
+        const state = Flip.getState(targets, {kill: false});
+        // Interrupt other triggers only after measuring the in-flight layout.
+        for (const target of targets) {
+          const owner = flipOwners.get(target);
+          if (owner && owner.context !== context) owner.release();
+        }
+        changes.forEach((properties, target) => {
+          const style = target.style;
+          for (const [key, next] of properties) {
+            saved.push([style, key, style.getPropertyValue(key), style.getPropertyPriority(key)]);
+            style.setProperty(key, next);
+          }
+          flipOwners.set(target, {context, release});
+        });
+        // Flip parses inline dimensions numerically. Measure CSS expressions
+        // in pixels, then restore the responsive declaration immediately.
+        dimensions = [];
+        targets.forEach(target => {
+          for (const key of ['width', 'height']) {
+            const value = target.style[key];
+            if (value && !value.endsWith('px')) {
+              dimensions.push([target.style, key, value, target.style.getPropertyPriority(key), getComputedStyle(target)[key]]);
+            }
+          }
+        });
+        dimensions.forEach(([style, key, , priority, px]) => style.setProperty(key, px, priority));
+        try {
+          animation = Flip.from(state, {paused: true, scale: true, duration: 1, ease: 'none'});
+        } finally {
+          restoreDimensions();
+        }
+      }
+      animation.progress(value);
+      if (value >= 1) restoreDimensions();
     }};
+    const {duration = 0.6, delay = 0, ease = 'power2.out', easeReverse} = group[0].toVars || {};
     timeline.to(proxy, {amount: 1, duration, delay, ease, easeReverse, lazy: false}, position);
   }
 
   function buildTimeline(config, trigger, event, matches) {
-    const context = {trigger, event, splits: [], animationTargets: [], gridCleanups: []};
+    const context = {trigger, event, splits: [], animationTargets: [], flipCleanups: []};
     const timelineOptions = Object.assign({}, config.timeline || {});
     // Always construct non-scroll timelines while paused so all immediateRender
     // states exist before playback begins. This prevents zero-delay load flicker.
@@ -182,14 +230,12 @@
     }
 
     const timeline = gsap.timeline(timelineOptions);
-    (config.steps || []).filter((step) => conditionMatches(step.condition, matches)).forEach((step) => {
+    groupSteps(config.steps || [], matches).forEach(group => {
+      const step = group[0];
+      const position = step.position === '' || step.position == null ? '>' : step.position;
+      if (step.method === 'flip') return addFlip(timeline, group, context, position);
       let targets = resolveTargets(step.targets, context);
       context.animationTargets.push(...targets);
-      const position = step.position === '' || step.position == null ? '>' : step.position;
-      if (step.method === 'flipGrid') {
-        if (targets.length) addGridFlip(timeline, targets, step, context, position);
-        return;
-      }
       targets = splitTargets(targets, step.splitText, context);
       if (!targets.length) return;
       const fromVars = normalizeVars(step.fromVars);
@@ -200,7 +246,7 @@
       else timeline.to(targets, toVars, position);
     });
     timeline.data = Object.assign({}, timeline.data, {tvGsap: true, configId: config.id, trigger, splits: context.splits, animationTargets: unique(context.animationTargets)});
-    timeline.data.releaseGrids = () => context.gridCleanups.forEach(cleanup => cleanup());
+    timeline.data.releaseFlips = () => context.flipCleanups.slice().reverse().forEach(cleanup => cleanup());
     if (config.trigger?.type === 'load') timeline.play();
     return timeline;
   }
@@ -306,7 +352,7 @@
       registry.set(String(config.id), instances);
       if (config.name) registry.set(config.name, instances);
       return () => {
-        instances.forEach(instance => instance.data.releaseGrids());
+        instances.forEach(instance => instance.data.releaseFlips());
         localCleanups.forEach((cleanup) => cleanup());
         registry.delete(String(config.id));
         if (config.name) registry.delete(config.name);
@@ -381,7 +427,7 @@
     const reset = () => {
       timelines.reverse().forEach((timeline) => {
         timeline.revert();
-        timeline.data.releaseGrids();
+        timeline.data.releaseFlips();
         timeline.data.splits.forEach((split) => split.revert());
       });
       timelines = [];
@@ -413,12 +459,12 @@
         if (!triggers.length) return 'No trigger matches this page.';
         const manual = {...config, trigger: {...config.trigger, type: 'manual'}};
         const previewTriggers = config.trigger?.separate ? triggers : triggers.slice(0, 1);
-        const seenGrids = new Set();
+        const seenTargets = new Set();
         previewTriggers.forEach((trigger) => {
-          if (config.steps?.some(step => step.method === 'flipGrid')) {
-            if (seenGrids.has(trigger.parentElement)) return;
-            seenGrids.add(trigger.parentElement);
-          }
+          const flipTargets = (config.steps || []).filter(step => step.method === 'flip' && conditionMatches(step.condition, matches))
+            .flatMap(step => resolveTargets(step.targets, {trigger}));
+          if (flipTargets.some(target => seenTargets.has(target))) return;
+          flipTargets.forEach(target => seenTargets.add(target));
           const timeline = buildTimeline(manual, trigger, null, matches);
           timelines.push(timeline);
           timeline.play();

@@ -6,13 +6,13 @@ Tags matching `gsap-v{version}` automatically create a GitHub release containing
 
 The WordPress Plugins screen includes **Enable automatic updates**, **Disable automatic updates**, and **Check for updates** actions. Each plugin stores its own automatic-update preference. The public repository requires no token or additional configuration.
 
-Current version: 0.8.10
+Current version: 0.8.11
 
-## Flip — Grid
+## Flip
 
-For four direct children of a 16-column grid, set each card to grid-column: span 4 in Bricks. Use Hover on .product-type-card, separate triggers, reverse on leave, and one Flip — Grid step targeting trigger | &. Choose target span 7, sibling selector .product-type-card and sibling span 3. Use duration: 0.6 and ease: expo.out. Only enable this at breakpoints that use the 16-column layout.
+For flip, use toVars for destination CSS (camelCase or kebab-case, include units) and duration, delay, ease, easeReverse. Flip animates layout position and size, not colors. Adjacent flip steps joined with < share the first step’s timing and one layout measurement. Example: trigger | & with gridColumn: span 7, then siblings | .product-type-card with gridColumn: span 3 at <.
 
-Flip scales the cards and their contents during motion. Avoid simultaneous transform animations on the same grid items; animate inner wrappers instead. The editor previews one active card per row container.
+Use separate hover triggers and reverse on leave for a 16-column grid with four cards initially spanning four columns each. Only use this example at breakpoints with that layout. Flip scales content during motion. Use a separate .to() for color or opacity. Old grid-only steps must be recreated.
 
 A WordPress animation builder for GSAP 3.15+, designed around Bricks workflows but usable with any frontend markup.
 
