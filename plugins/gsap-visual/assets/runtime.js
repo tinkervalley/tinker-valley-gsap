@@ -75,6 +75,7 @@
   function resolvePath(definition, context) {
     if (typeof definition === 'string') definition = {scope: 'document', selector: definition};
     const scope = scopes.has(definition.scope) ? definition.scope : 'document';
+    if (definition.selector === '' && !['trigger','eventTarget'].includes(scope)) return [];
     const path = targetPath(definition.selector || '*');
     if (path.some(part => !part)) return [];
     const selector = expandSelector(path.shift(), context);

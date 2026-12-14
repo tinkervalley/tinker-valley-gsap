@@ -75,7 +75,7 @@
       setTimeout(() => { if (highlights === current) clearHighlights(); },1800);
     } catch (e) { message(e.message); }
   }
-  function pick() {
+  function pick(index) {
     reset();
     const doc = canvas()?.contentDocument;
     if (!doc) return message('Canvas not ready.');
@@ -86,25 +86,80 @@
       const selector = cls ? '.' + CSS.escape(cls) : node.id ? '#' + CSS.escape(node.id) : '';
       picking();
       if (!selector) return message('Add a class or ID to this element first.');
-      if (step()) step().targets = [{scope:'document',selector}];
+      if (step()) Object.assign(step().targets[index], {scope:'document',selector});
       else item.config.trigger.selector = selector;
       mark(); render(); inspect();
     };
     picking = () => { doc.removeEventListener('click',choose,true); picking = null; };
     doc.addEventListener('click',choose,true);
-    message('Click an element to replace the selector.');
+    message('Click an element to use its selector on the page.');
   }
   function field(path,label,options,extra='') {
     const value = path.split('.').reduce((o,k)=>o?.[k],model());
     const attr = `data-path="${path}" ${extra}`;
     if (options === 'check') return `<label class="check"><input type="checkbox" ${attr} ${value?'checked':''}>${label}</label>`;
-    const input = Array.isArray(options) ? `<select ${attr}>${options.map(v=>`<option ${value===v?'selected':''}>${v}</option>`).join('')}</select>`
+    const input = Array.isArray(options) ? `<select ${attr}>${options.map(v=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(v || 'None')}</option>`).join('')}</select>`
       : `<input type="${options || 'text'}" step="any" ${attr} value="${esc(value)}">`;
     return `<label>${label}${input}</label>`;
   }
   const model = () => ({item,c:item.config,t:item.config.trigger,s:step(),a:item.config.timeline,r:item.config.scrollTrigger});
   const check = (path,label) => field(path,label,'check');
   const num = (path,label) => field(path,label,'number');
+  const scopes = {
+    document:'Anywhere on the page, including panels outside the trigger.',
+    trigger:'Use & for the trigger itself, or CSS to search inside it.',
+    children:'All matching descendants, at any depth.',
+    directChildren:'Only matching children one level down.',
+    siblings:'Other matching elements with the same parent.',
+    parent:'The immediate parent, if it matches. Use * for any parent.',
+    closest:'The first match walking up from the trigger, including itself.',
+    eventTarget:'Event target, falling back to the trigger when bound before playback.'
+  };
+  function selectorHelp() {
+    return `<details class="guide"><summary>Scopes &amp; data selectors</summary>
+      <p>Choose a scope, then enter only the selector. Use + Target for another group. Exclude filters the final matches.</p>
+      ${Object.entries(scopes).map(([key,text])=>`<p><b>${key}</b> · ${esc(text)}</p>`).join('')}
+      <h3>Inside other cards</h3>
+      <p>Choose siblings and enter:</p><pre>.product-type-card &gt;&gt; span, h3</pre>
+      <p>Both elements are found inside each other card. Use &gt;&gt; only in animation targets.</p>
+      <h3>Nested navigation</h3>
+      <p>In Bricks, give each opener, panel and Back button a shared key. For the first level:</p>
+      <pre>Opener: data-target-menu="products"
+Panel: data-menu="products"
+Back: data-menu-back="products"</pre>
+      <p>For a submenu, put another opener inside Products and repeat with “windows” on its opener, panel and Back button.</p>
+      <p>Choose Click, turn on Handle triggers separately and turn off Reverse on leave. Trigger selector:</p>
+      <pre>[data-target-menu]</pre>
+      <p>Animation scope: document. Selector:</p>
+      <pre>[data-menu="{trigger.targetMenu}"]</pre>
+      <p>Timeline reverse selector:</p>
+      <pre>[data-menu-back="{trigger.targetMenu}"]</pre>
+      <p>Each Back button reverses only its own panel. Use unique keys across the page. The builder previews all matches; test clicks on the frontend.</p>
+      <p>data-target-menu becomes targetMenu. You can also read a raw attribute, e.g. <code>#{trigger.attr:aria-controls}</code>.</p>
+    </details>`;
+  }
+  function targetRows(s) {
+    return '<h3>Targets</h3>'+s.targets.map((target,i)=>{
+      const path = 's.targets.'+i;
+      return `<section class="target">
+        ${field(path+'.scope','Scope',Object.keys(scopes))}
+        <p>${esc(scopes[target.scope])}</p>
+        ${field(path+'.selector','Selector')}
+        <details ${target.exclude?'open':''}><summary>Exclude</summary>${field(path+'.exclude','CSS selector')}</details>
+        ${button('pick:'+i,'⌖ Pick from canvas')}${button('removeTarget:'+i,'Remove','danger')}
+      </section>`;
+    }).join('')+button('target','+ Target')+button('inspect','Highlight')+selectorHelp();
+  }
+  const eases = ['none',...['power1','power2','power3','power4','expo','sine','back','elastic','circ','bounce'].flatMap(v=>['in','out','inOut'].map(m=>v+'.'+m))];
+  const properties = 'x y xPercent yPercent scale scaleX scaleY rotation transformOrigin autoAlpha opacity color backgroundColor borderColor borderRadius filter clipPath width height gridColumn gridRow stagger display'.split(' ');
+  function choice(key,label,values,value='',placeholder='Default') {
+    const custom = value !== '' && !values.includes(value);
+    return `<label>${label}<select data-choice="${key}">
+      <option value="">${placeholder}</option>
+      ${values.map(v=>`<option ${value===v?'selected':''}>${v}</option>`).join('')}
+      <option value="__custom" ${custom?'selected':''}>Custom…</option>
+      </select><input ${custom?'':'hidden'} ${key==='property'?'id="key"':'data-path="s.toVars.'+key+'"'} value="${esc(value)}" placeholder="Custom ${label.toLowerCase()}"></label>`;
+  }
   function settings() {
     const t = item.config.trigger;
     const click = t.type === 'click' || (t.type === 'hover' && t.hoverFallback && t.hoverFallback !== 'none');
@@ -114,6 +169,7 @@
       field('t.type','Event',['load','hover','click','scroll','dblclick','focus','custom','manual']) +
       field('t.selector','Trigger selector') + button('pick','⌖ Pick from canvas') +
       check('t.separate','Handle triggers separately') +
+      selectorHelp() +
       (['hover','click','focus'].includes(t.type) ? check('t.reverseOnLeave','Reverse on leave') : '') +
       (t.type==='hover' ? field('t.hoverFallback','Switch hover to click',['none','mobileDown','tabletDown','touch']) : '') +
       (click ? field('t.reverseSelector','Reverse selector')+check('t.clickToggleReverse','Second click reverses')+check('t.clickRestart','Restart on click')+check('t.clickOutsideReverse','Outside click reverses')+check('t.continueLink','Play before following link') : '') +
@@ -134,18 +190,15 @@
   }
   function inspector() {
     const s = step();
-    const targets = s.targets.map(t=>typeof t==='string'?t:(t.scope||'document')+' | '+(t.selector||'')+(t.exclude?' | exclude: '+t.exclude:''));
     return field('s.name','Animation name')+'<div class="pair">'+field('s.method','Method',methods)+field('s.condition','Screen',screens)+'</div>'+
-      `<label>Targets · scope | selector<textarea rows="3" data-targets>${esc(targets.join('\n'))}</textarea></label>`+
-      button('pick','⌖ Pick from canvas')+button('inspect','Highlight')+
+      targetRows(s)+
       '<h3>Timing</h3><div class="pair">'+field('s.position','Position')+(s.method==='set'?'':num('s.toVars.duration','Duration'))+num('s.toVars.delay','Delay')+'</div>'+
-      (s.method==='set'?'':field('s.toVars.ease','Ease',null,'list="eases"')+field('s.toVars.easeReverse','Reverse ease',null,'list="eases"'))+
-      '<datalist id="eases">'+['none',...['power1','power2','power3','power4','expo','sine','back','elastic','circ','bounce'].flatMap(v=>['in','out','inOut'].map(m=>v+'.'+m))].map(v=>'<option>'+v+'</option>').join('')+'</datalist>'+
+      (s.method==='set'?'':choice('ease','Ease',eases,s.toVars.ease)+choice('easeReverse','Reverse ease',eases,s.toVars.easeReverse))+
       '<h3>Properties</h3>'+(s.method==='fromTo'?vars('fromVars','From properties'):'')+vars('toVars',s.method==='from'?'From properties':'To properties')+
-      '<div class="pair"><input placeholder="Property" list="props" id="key"><input placeholder="Value" id="val"></div>'+
-      '<datalist id="props">'+ 'x y xPercent yPercent scale rotation transformOrigin autoAlpha opacity color backgroundColor borderRadius filter clipPath width height gridColumn gridRow stagger display'.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</datalist>'+
+      choice('property','Property',properties,'','Choose property')+'<input placeholder="Value, e.g. var(--hover-bg)" id="val">'+
       button('prop','+ Set property')+
-      (s.method==='flip'?'': '<h3>SplitText</h3>'+check('s.splitText.enabled','Split text')+field('s.splitText.type','Types')+field('s.splitText.target','Animate',['chars','words','lines'])+field('s.splitText.mask','Mask',['','chars','words','lines'])+check('s.splitText.autoSplit','Auto split'))+
+      (s.method==='flip'?'': '<h3>SplitText</h3>'+check('s.splitText.enabled','Split text')+
+        (s.splitText.enabled ? field('s.splitText.target','Animate',['chars','words','lines'])+field('s.splitText.mask','Mask',['','chars','words','lines'])+check('s.splitText.autoSplit','Auto split') : ''))+
       '<hr>'+button('copy','Duplicate')+button('remove','Remove','danger');
   }
   function normalize(entry) {
@@ -158,8 +211,10 @@
       s.method ||= 'to';
       if (!methods.includes(s.method)) throw Error('Unsupported animation: '+s.method);
       s.targets = Array.isArray(s.targets) ? s.targets : [s.targets || {scope:'trigger',selector:'&'}];
+      s.targets = s.targets.map(t=>typeof t==='string'?{scope:'document',selector:t}:{scope:'document',...t});
       s.toVars = {...s.toVars}; s.fromVars = {...s.fromVars};
-      s.splitText = {enabled:false,type:'words,chars',target:'chars',mask:'',...s.splitText};
+      s.splitText = {enabled:false,target:'chars',mask:'',...s.splitText};
+      s.splitText.type ||= [...new Set([s.splitText.target,s.splitText.mask].filter(Boolean))].join(',');
       s.condition ||= 'all';
       s.position ??= '>';
     }
@@ -260,6 +315,13 @@
   }
   async function action(key) {
     const steps=item?.config.steps;
+    if (key.startsWith('pick:')) return pick(Number(key.split(':')[1]));
+    if (key==='target' || key.startsWith('removeTarget:')) {
+      reset();
+      if(key==='target') step().targets.push({scope:'document',selector:''});
+      else step().targets.splice(Number(key.split(':')[1]),1);
+      mark();render();return;
+    }
     switch(key) {
       case 'open':
         busy=true;
@@ -296,7 +358,7 @@
         return;
       case 'add':
         steps.push({name:'',method:'to',position:'>',condition:'all',targets:[{scope:'trigger',selector:'&'}],
-          fromVars:{},toVars:{duration:0.8,ease:'expo.out'},splitText:{enabled:false,type:'words,chars',target:'chars',mask:''}});
+          fromVars:{},toVars:{duration:0.8,ease:'expo.out'},splitText:{enabled:false,type:'chars',target:'chars',mask:''}});
         mark();changeView(item,steps.length-1);return;
       case 'copy':
         steps.splice(selected+1,0,clone(step()));mark();changeView(item,selected+1);return;
@@ -346,15 +408,34 @@
   app.addEventListener('input',e=>{
     const el=e.target;
     if(el.id==='filter'){filter=el.value;list();return;}
+    if(el.dataset.choice) {
+      const input=el.nextElementSibling;
+      input.hidden=el.value!=='__custom';
+      if(!input.hidden) {
+        input.focus();
+        input.select();
+        return;
+      }
+      input.value=el.value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
     const path=el.dataset.path;
-    if(!path && !el.hasAttribute('data-targets') && !el.dataset.vars)return;
+    if(!path && !el.dataset.vars)return;
     reset();
     if(path) {
       const keys=path.split('.');
       const key=keys.pop();
       const obj=keys.reduce((o,k)=>o[k],model());
-      if(el.type==='number' && !el.value)delete obj[key];
+      if((el.type==='number' || path==='s.toVars.ease' || path==='s.toVars.easeReverse') && !el.value)delete obj[key];
       else obj[key]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):path==='r.scrub'?scalar(el.value):el.value;
+      if(['s.splitText.target','s.splitText.mask'].includes(path)) {
+        obj.type=[...new Set([obj.target,obj.mask].filter(Boolean))].join(',');
+      }
+      if(path.startsWith('s.targets.') && key==='scope') {
+        if(obj.selector==='&' && !['trigger','eventTarget'].includes(obj.scope))obj.selector='';
+        if(!obj.selector && ['trigger','eventTarget'].includes(obj.scope))obj.selector='&';
+      }
       if(path==='item.title')$('[data-title]').textContent=item.title;
       if(path==='t.clickRestart' && el.checked)obj.clickToggleReverse=false;
       if(path==='t.clickToggleReverse' && el.checked)obj.clickRestart=false;
@@ -367,16 +448,11 @@
         if(sep>0 && key!=='__proto__' && key!=='constructor')values[key]=scalar(line.slice(sep+1));
       }
       step()[k]=values;
-    } else {
-      step().targets=el.value.split('\n').filter(v=>v.trim()).map(line=>{
-        const [first,second,exclude]=line.split('|').map(s=>s.trim());
-        return {scope:second===undefined?'document':first,selector:second??first,exclude:exclude?.replace(/^exclude:\s*/,'')||''};
-      });
     }
     mark();
-    if(['t.type','t.hoverFallback','s.method','t.clickRestart','t.clickToggleReverse'].includes(path))render();
+    if(['t.type','t.hoverFallback','s.method','t.clickRestart','t.clickToggleReverse','s.splitText.enabled'].includes(path)||path?.endsWith('.scope'))render();
     else tracks();
-    if(path==='t.selector'||el.hasAttribute('data-targets'))inspect();
+    if(path==='t.selector'||path?.startsWith('s.targets.'))inspect();
   });
   app.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')reset();});
   app.addEventListener('pointerdown',e=>{
