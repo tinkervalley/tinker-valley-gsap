@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GSAP Visual
  * Description: A visual timeline workspace for Bricks by Tinker Valley. Deactivate GSAP Animator before use.
- * Version: 0.1.4
+ * Version: 0.1.5
  * Author: Tinker Valley
  * Requires PHP: 7.4
  * Requires at least: 6.2
@@ -10,7 +10,7 @@
  */
 namespace TinkerValley\Visual;
 defined( 'ABSPATH' ) || exit;
-const VERSION = '0.1.4';
+const VERSION = '0.1.5';
 const LIBRARY = 'tvgv_library_v1';
 const PLUGIN_FILE = __FILE__;
 require_once __DIR__ . '/includes/updates.php';

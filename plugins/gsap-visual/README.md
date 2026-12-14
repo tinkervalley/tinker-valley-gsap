@@ -1,4 +1,4 @@
-# GSAP Visual 0.1.4 — staging preview
+# GSAP Visual 0.1.5 — staging preview
 
 A standalone Bricks workspace by Tinker Valley. No GSAP Animator dependency or custom post type. Requires PHP 7.4+, Bricks and an administrator with manage_options and unfiltered_html. Only import trusted animation files.
 
@@ -10,7 +10,9 @@ A standalone Bricks workspace by Tinker Valley. No GSAP Animator dependency or c
 6. Change On save to publish, keep Enabled checked, then Save. Published timelines are site-wide, so scope selectors to the intended pages. Draft or disable and save to stop playback. Delete takes effect on Save. Export all for a backup.
 7. To roll back, deactivate Visual and reactivate Animator. Visual does not read, migrate, or remove previous timeline posts.
 
-Separate hover previews animate the first matching trigger to simulate a single pointer. Only enable SplitText on text animations: enabling it on a layout animation applies the layout properties to generated text fragments instead of the original card.
+The title-bar **Live** switch runs enabled published timelines plus the selected timeline (including unsaved drafts) in the builder canvas. It starts off on each open. Edits restart the preview after a short pause. Links do not navigate in live mode. Turn it off, close the workspace, pick an element, reset, play or scrub to leave live mode. The switch never publishes edits.
+
+Manual hover previews animate the first matching trigger to simulate a single pointer. Only enable SplitText on text animations: enabling it on a layout animation applies the layout properties to generated text fragments instead of the original card.
 
 ## Updates
 

@@ -6,6 +6,12 @@ main{bottom:10px;left:calc(var(--side-left) + var(--side) + 8px);right:9px;heigh
 main.fold{height:50px}
 header,nav,footer,.row{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line)}
 header,aside nav,footer{justify-content:space-between}
+.live-switch{display:flex;align-items:center;gap:6px;margin:0 3px 0 auto;cursor:pointer;font-weight:600}
+.live-switch input{appearance:none;width:29px;height:16px;border:0;border-radius:12px;background:#525d6c;margin:0;padding:3px;cursor:pointer}
+.live-switch input::before{content:"";display:block;width:10px;height:10px;border-radius:50%;background:white}
+.live-switch input:checked{background:var(--accent)}
+.live-switch input:checked::before{transform:translateX(13px);background:#16210d}
+.live-switch input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 footer{border-top:1px solid var(--line)}
 strong{font-size:14px;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 b,code,output{color:var(--accent)}

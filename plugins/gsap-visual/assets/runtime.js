@@ -18,6 +18,8 @@
   let scanTimer = null;
   let rebuilding = false;
   const configs = Array.isArray(window.TVGSAP_CONFIG) ? window.TVGSAP_CONFIG : [];
+  const editor = window.TVGSAP_VISUAL_PREVIEW && window.parent !== window;
+  let live = false, scanFrame;
   const scopes = new Set(['document', 'trigger', 'eventTarget', 'children', 'directChildren', 'parent', 'closest', 'siblings']);
 
   function safeQuery(root, selector, all = true) {
@@ -438,7 +440,8 @@
       rebuilding = true;
       mutationObserver?.disconnect();
       this.destroy();
-      window.requestAnimationFrame(() => {
+      scanFrame = window.requestAnimationFrame(() => {
+        scanFrame = null;
         init();
         if (ScrollTrigger) ScrollTrigger.refresh();
         rebuilding = false;
@@ -446,10 +449,15 @@
       });
     },
     destroy() {
+      if (scanFrame != null) {
+        window.cancelAnimationFrame(scanFrame);
+        scanFrame = null;
+        rebuilding = false;
+      }
       mutationObserver?.disconnect();
       mutationObserver = null;
       window.clearTimeout(scanTimer);
-      mediaContexts.splice(0).forEach((media) => media.revert());
+      mediaContexts.splice(0).reverse().forEach((media) => media.revert());
       cleanups.splice(0).forEach((cleanup) => cleanup());
       new Set(registry.values()).forEach((timelines) => timelines.forEach((timeline) => {
         (timeline.data?.splits || []).forEach((split) => split.revert());
@@ -459,9 +467,18 @@
     }
   };
 
-  if (window.TVGSAP_VISUAL_PREVIEW && window.parent !== window) {
+  if (editor) {
     let timelines = [];
+    const preventNavigation = event => {
+      if (event.target.closest?.('a[href]')) event.preventDefault();
+    };
     const reset = () => {
+      if (live) {
+        live = false;
+        document.removeEventListener('click',preventNavigation,true);
+        window.TVGSAP.destroy();
+        configs.length = 0;
+      }
       timelines.reverse().forEach((timeline) => {
         timeline.revert();
         timeline.data.releaseFlips();
@@ -470,6 +487,23 @@
       timelines = [];
     };
     window.TVGSAPPreview = {
+      activate(entries) {
+        reset();
+        live = true;
+        document.addEventListener('click',preventNavigation,true);
+        try {
+          for (const entry of entries) {
+            const config = structuredClone(entry);
+            config.trigger.continueLink = false;
+            configs.push(config);
+          }
+          init();
+          window.TVGSAP.refresh();
+        } catch (error) {
+          reset();
+          throw error;
+        }
+      },
       inspect(config, stepIndex, field) {
         const triggers = triggerElements(config);
         const contexts = config.trigger?.separate ? triggers : triggers.slice(0, 1);

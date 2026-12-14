@@ -24,6 +24,48 @@
   const id = () => 'gv-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
   let library, item, selected = -1, dirty = false, busy = false, filter = '', zoom = 150;
   let seconds = 0, raf, preview, highlights = [], duration = 0, picking, drag;
+  let live = false, liveTimer, liveApi;
+  function syncLive() {
+    clearTimeout(liveTimer);
+    if (!live) return;
+    reset();
+    const api = canvas()?.contentWindow.TVGSAPPreview;
+    if (!api?.activate) {
+      message('Waiting for canvas. Reload Bricks if this persists.');
+      liveTimer = setTimeout(syncLive,750);
+      return;
+    }
+    const entries = library.items.filter(i=>i.config.enabled && (i.status==='publish' || i===item))
+      .map(i=>({...i.config,id:i.id,name:i.title}));
+    try {
+      api.activate(entries);
+      liveApi = api;
+      message(entries.length ? 'Live · published timelines and current selection' : 'No enabled timelines to preview.');
+    } catch(error) {
+      disableLive();
+      message(error.message);
+    }
+  }
+  function suspendLive() {
+    clearTimeout(liveTimer);
+    const api = liveApi;
+    liveApi = null;
+    if (api && api === canvas()?.contentWindow.TVGSAPPreview) api.reset();
+  }
+  function disableLive() {
+    live = false;
+    suspendLive();
+    if ($('#live')) $('#live').checked = false;
+    message('');
+  }
+  function queueLive() {
+    if (!live) return;
+    suspendLive();
+    liveTimer = setTimeout(syncLive,350);
+  }
+  document.addEventListener('load',event=>{
+    if (live && event.target.tagName==='IFRAME') queueLive();
+  },true);
   const step = () => item?.config.steps[selected];
   function canvas() {
     for (const frame of document.querySelectorAll('iframe')) {
@@ -32,7 +74,7 @@
   }
   const button = (action,label,style='') => `<button type="button" data-act="${action}" class="${style}">${label}</button>`;
   function message(text) { if ($('output')) $('output').textContent = text; }
-  function mark() { dirty = true; if ($('[data-act=save]')) $('[data-act=save]').textContent = 'Save •'; }
+  function mark() { dirty = true; if ($('[data-act=save]')) $('[data-act=save]').textContent = 'Save •'; queueLive(); }
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   async function request(save = false) {
     const body = new URLSearchParams({action:'tvgv_workspace',nonce:TVGV.nonce});
@@ -76,6 +118,7 @@
     } catch (e) { message(e.message); }
   }
   function pick(index) {
+    disableLive();
     reset();
     const doc = canvas()?.contentDocument;
     if (!doc) return message('Canvas not ready.');
@@ -228,7 +271,10 @@ Back: data-menu-back="products"</pre>
   function render() {
     const scroll = $('.fields')?.scrollTop || 0;
     const back = step() ? 'Timeline' : 'Library';
-    app.innerHTML = `<aside><header><strong><b>◩</b> GSAP Visual</strong>${button('close','×')}</header>
+    app.innerHTML = `<aside><header><strong><b>◩</b> GSAP Visual</strong>
+      <label class="live-switch" title="Run published animations and the selected timeline in this canvas only">
+        <input id="live" type="checkbox" role="switch" aria-label="Live animations in editor" ${live?'checked':''}>Live
+      </label>${button('close','×')}</header>
       <nav>${item ? button('back','‹ '+back) : button('new','+ Timeline')}${button('save',dirty?'Save •':'Save','accent')}</nav>
       <section class="fields">${item ? (step()?inspector():settings()) :
         '<h3>Site timelines</h3><input id="filter" placeholder="Search timelines" value="'+esc(filter)+'"><div class="rows"></div>'}</section>
@@ -272,6 +318,7 @@ Back: data-menu-back="products"</pre>
     $('.needle').style.left = (180+seconds*zoom)+'px';
   }
   function prepare() {
+    if (live) disableLive();
     const api = canvas()?.contentWindow.TVGSAPPreview;
     if (!api) throw Error('Canvas not ready. Check the Bricks iframe.');
     clearHighlights();
@@ -303,6 +350,7 @@ Back: data-menu-back="products"</pre>
     tick(performance.now());
   }
   function changeView(next,index=-1) {
+    if (next!==item) queueLive();
     reset(); item=next; selected=index; render(); $('.fields').scrollTop=0;
   }
   // Keep the launcher outside the workspace so Bricks can replace its toolbar
@@ -379,7 +427,7 @@ Back: data-menu-back="products"</pre>
         return;
       case 'close':
         if (dirty && !confirm('Discard unsaved GSAP Visual changes?')) return;
-        dirty=false; reset(); item=null; selected=-1;
+        disableLive(); dirty=false; reset(); item=null; selected=-1;
         app.replaceChildren(); setActive(false); return;
       case 'save': {
         if (library.items.some(i=>!i.title.trim())) throw Error('Name each timeline before saving.');
@@ -422,7 +470,7 @@ Back: data-menu-back="products"</pre>
       case 'pick':pick();return;
       case 'inspect':inspect();return;
       case 'play':play();return;
-      case 'reset':reset();message('Canvas restored.');return;
+      case 'reset':disableLive();reset();message('Canvas restored.');return;
       case 'fold':$('main').classList.toggle('fold');return;
       case 'minus':case 'plus':zoom=Math.min(800,Math.max(25,zoom*(key==='plus'?1.25:0.8)));tracks();return;
     }
@@ -437,6 +485,12 @@ Back: data-menu-back="products"</pre>
   });
   app.addEventListener('change',async e=>{
     const input=e.target;
+    if(input.id==='live') {
+      live=input.checked;
+      if(live) syncLive();
+      else {disableLive();message('Live off · canvas restored.');}
+      return;
+    }
     if(input.type!=='file')return;
     try {
       const entries=[];
