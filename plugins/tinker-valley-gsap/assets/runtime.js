@@ -6,6 +6,8 @@
 
   const ScrollTrigger = window.ScrollTrigger;
   const SplitText = window.SplitText;
+  const Flip = window.Flip;
+  if (Flip) gsap.registerPlugin(Flip);
   if (ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
   if (SplitText) gsap.registerPlugin(SplitText);
 
@@ -111,8 +113,62 @@
     return !condition || condition === 'all' || Boolean(matches?.[condition]);
   }
 
+  // One layout owner per grid. Capture the current visual positions before
+  // releasing a previous hover, even when its reverse is still running.
+  const gridOwners = new WeakMap();
+  function addGridFlip(timeline, targets, step, context, position) {
+    if (!Flip) { console.warn('[TV GSAP] Flip is unavailable.'); return; }
+    const span = Number(step.flipSpan ?? 7);
+    const other = Number(step.flipSiblingSpan ?? 3);
+    const selector = expandSelector(step.flipSiblings || '', context).trim();
+    if (![span, ...(selector ? [other] : [])].every(n => Number.isInteger(n) && n > 0)) return;
+    const grids = unique(targets.map(item => item.parentElement));
+    const players = grids.map(grid => {
+      let animation, saved, previous = 0;
+      const release = () => {
+        if (gridOwners.get(grid) !== release) return;
+        animation.progress(1).kill();
+        saved.forEach(([style, key, value, priority]) => style.setProperty(key, value, priority));
+        gridOwners.delete(grid);
+        animation = saved = null;
+      };
+      context.gridCleanups.push(release);
+      return progress => {
+        const reversing = progress < previous;
+        previous = progress;
+        if (progress <= 0) return release();
+        if (!animation) {
+          if (reversing) return;
+          const items = Array.from(grid.children).filter(item => item instanceof HTMLElement);
+          const siblings = selector ? safeQuery(grid, selector) : [];
+          const state = Flip.getState(items, {kill: false});
+          gridOwners.get(grid)?.();
+          saved = [];
+          items.forEach(item => {
+            const columns = targets.includes(item) ? span : siblings.includes(item) ? other : 0;
+            if (!columns) return;
+            const style = item.style;
+            for (const key of ['grid-column-start', 'grid-column-end']) {
+              saved.push([style, key, style.getPropertyValue(key), style.getPropertyPriority(key)]);
+            }
+            style.gridColumn = 'span ' + columns;
+          });
+          animation = Flip.from(state, {paused: true, scale: true, duration: 1, ease: 'none'});
+          gridOwners.set(grid, release);
+        }
+        animation.progress(progress);
+      };
+    });
+    const {duration = 0.6, delay = 0, ease = 'power2.out', easeReverse} = step.toVars || {};
+    // Drive Flip from the parent playhead, including scrub, seeks and reverse.
+    const proxy = {get amount() { return 0; }, set amount(value) {
+      players.forEach(render => render(value));
+    }};
+    timeline.to(proxy, {amount: 1, duration, delay, ease, easeReverse, lazy: false}, position);
+  }
+
   function buildTimeline(config, trigger, event, matches) {
-    const context = {trigger, event, splits: [], animationTargets: []};
+    const context = {trigger, event, splits: [], animationTargets: [], gridCleanups: []};
     const timelineOptions = Object.assign({}, config.timeline || {});
     // Always construct non-scroll timelines while paused so all immediateRender
     // states exist before playback begins. This prevents zero-delay load flicker.
@@ -129,9 +185,13 @@
     (config.steps || []).filter((step) => conditionMatches(step.condition, matches)).forEach((step) => {
       let targets = resolveTargets(step.targets, context);
       context.animationTargets.push(...targets);
+      const position = step.position === '' || step.position == null ? '>' : step.position;
+      if (step.method === 'flipGrid') {
+        if (targets.length) addGridFlip(timeline, targets, step, context, position);
+        return;
+      }
       targets = splitTargets(targets, step.splitText, context);
       if (!targets.length) return;
-      const position = step.position === '' || step.position == null ? '>' : step.position;
       const fromVars = normalizeVars(step.fromVars);
       const toVars = normalizeVars(step.toVars);
       if (step.method === 'fromTo') timeline.fromTo(targets, fromVars, toVars, position);
@@ -140,6 +200,7 @@
       else timeline.to(targets, toVars, position);
     });
     timeline.data = Object.assign({}, timeline.data, {tvGsap: true, configId: config.id, trigger, splits: context.splits, animationTargets: unique(context.animationTargets)});
+    timeline.data.releaseGrids = () => context.gridCleanups.forEach(cleanup => cleanup());
     if (config.trigger?.type === 'load') timeline.play();
     return timeline;
   }
@@ -245,6 +306,7 @@
       registry.set(String(config.id), instances);
       if (config.name) registry.set(config.name, instances);
       return () => {
+        instances.forEach(instance => instance.data.releaseGrids());
         localCleanups.forEach((cleanup) => cleanup());
         registry.delete(String(config.id));
         if (config.name) registry.delete(config.name);
@@ -319,6 +381,7 @@
     const reset = () => {
       timelines.reverse().forEach((timeline) => {
         timeline.revert();
+        timeline.data.releaseGrids();
         timeline.data.splits.forEach((split) => split.revert());
       });
       timelines = [];
@@ -349,7 +412,13 @@
         if (!conditionMatches(config.condition, matches)) return 'The timeline is outside its configured screen size.';
         if (!triggers.length) return 'No trigger matches this page.';
         const manual = {...config, trigger: {...config.trigger, type: 'manual'}};
-        (config.trigger?.separate ? triggers : triggers.slice(0, 1)).forEach((trigger) => {
+        const previewTriggers = config.trigger?.separate ? triggers : triggers.slice(0, 1);
+        const seenGrids = new Set();
+        previewTriggers.forEach((trigger) => {
+          if (config.steps?.some(step => step.method === 'flipGrid')) {
+            if (seenGrids.has(trigger.parentElement)) return;
+            seenGrids.add(trigger.parentElement);
+          }
           const timeline = buildTimeline(manual, trigger, null, matches);
           timelines.push(timeline);
           timeline.play();

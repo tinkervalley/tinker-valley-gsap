@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.9
+ * Version: 0.8.10
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.9' );
+define( 'TV_GSAP_VERSION', '0.8.10' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -628,7 +628,8 @@ Every step must contain:
   "collapsed": false
 }
 
-Allowed methods: to, from, fromTo, set.
+Allowed methods: to, from, fromTo, set, flipGrid.
+For flipGrid, target the active grid item (trigger | &). Set step.flipSpan to 7, step.flipSiblings to ".product-type-card" and step.flipSiblingSpan to 3 for a 16-column grid. Use separate hover triggers with reverseOnLeave. Only duration, delay, ease and easeReverse in toVars apply. Leave flipSiblings blank to change only the target span.
 For to, place destination properties in toVars.
 For from, place the starting properties and timing in toVars; leave fromVars empty because the plugin passes toVars to GSAP .from().
 For fromTo, place starting properties in fromVars and destination/timing properties in toVars.
@@ -817,7 +818,8 @@ Before returning the result, verify that it is strict JSON, the root contains a 
 		wp_enqueue_script( 'gsap', $base . 'gsap.min.js', array(), '3.15.0', true );
 		wp_enqueue_script( 'gsap-scrolltrigger', $base . 'ScrollTrigger.min.js', array( 'gsap' ), '3.15.0', true );
 		wp_enqueue_script( 'gsap-splittext', $base . 'SplitText.min.js', array( 'gsap' ), '3.15.0', true );
-		wp_enqueue_script( 'tv-gsap-runtime', TV_GSAP_URL . 'assets/runtime.js', array( 'gsap', 'gsap-scrolltrigger', 'gsap-splittext' ), TV_GSAP_VERSION, true );
+		wp_enqueue_script( 'gsap-flip', $base . 'Flip.min.js', array( 'gsap' ), '3.15.0', true );
+		wp_enqueue_script( 'tv-gsap-runtime', TV_GSAP_URL . 'assets/runtime.js', array( 'gsap', 'gsap-scrolltrigger', 'gsap-splittext', 'gsap-flip' ), TV_GSAP_VERSION, true );
 		wp_add_inline_script( 'tv-gsap-runtime', 'window.TVGSAP_CONFIG=' . wp_json_encode( $configs ) . ';', 'before' );
 		if ( $preview ) wp_add_inline_script( 'tv-gsap-runtime', 'window.TVGSAP_VISUAL_PREVIEW=true;', 'before' );
 	}

@@ -75,6 +75,10 @@
       picker.append(property, value, add);
       const group = make('div');
       group.className = `tv-property-group ${row.className}`;
+      if (row.classList.contains('tv-from')) {
+        group.style.display = row.style.display;
+        row.style.display = '';
+      }
       row.replaceWith(group);
       row.className = '';
       group.append(row, picker);

@@ -106,7 +106,8 @@ Every item in `steps` must use this structure:
 }
 
 Step rules:
-- `method`: `to`, `from`, `fromTo`, or `set`.
+- `method`: `to`, `from`, `fromTo`, `set`, or `flipGrid`.
+- For `flipGrid`, target the active grid item. Set step-level `flipSpan` (positive integer), optional `flipSiblings` (CSS selector of siblings), and `flipSiblingSpan` (positive integer). Only timing properties duration, delay, ease and easeReverse apply in toVars. See examples/product-card-flip.json.
 - For `to`, put destination properties in `toVars` and leave `fromVars` empty.
 - For `from`, put the starting properties in `toVars`; the plugin passes this object to GSAP `.from()`. Leave `fromVars` empty.
 - For `fromTo`, put starting properties in `fromVars` and destination/timing properties in `toVars`.
