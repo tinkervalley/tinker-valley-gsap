@@ -131,6 +131,8 @@ Allowed target scopes:
 - `closest`: the trigger or nearest matching ancestor.
 - `siblings`: matching siblings other than the trigger.
 
+In Animator 0.8.12+, use `>>` in an animation target's selector to search descendants of each scoped match. Example: `{"scope":"siblings","selector":".product-type-card >> span, h3"}`. Both selectors run inside each sibling card. Exclusions apply to final matches. Use ordinary CSS for trigger and reverse selectors.
+
 Multiple target objects are combined into one flexible GSAP target array. Omit `exclude` when it is not needed. For `document`, an optional `"all": false` limits the selector to its first match.
 
 Dynamic selector rules:

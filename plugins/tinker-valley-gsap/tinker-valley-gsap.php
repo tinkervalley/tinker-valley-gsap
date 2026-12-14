@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tinker Valley GSAP Animator
  * Description: Visual GSAP timelines for WordPress and Bricks with scoped selector arrays, ScrollTrigger and SplitText.
- * Version: 0.8.11
+ * Version: 0.8.12
  * Author: Tinker Valley
  * Text Domain: tv-gsap
  * Requires at least: 6.2
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TV_GSAP_VERSION', '0.8.11' );
+define( 'TV_GSAP_VERSION', '0.8.12' );
 define( 'TV_GSAP_FILE', __FILE__ );
 define( 'TV_GSAP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -516,6 +516,13 @@ document | .site-decoration</pre>
 					<h4>The <code>&amp;</code> selector</h4>
 					<p><code>&amp;</code> means “use the scope element itself.” It is meaningful with <code>trigger</code> and <code>eventTarget</code>: <code>trigger | &amp;</code> animates the main trigger, while <code>eventTarget | &amp;</code> animates the element that received the event. With other scopes, use a CSS selector such as <code>*</code> or a class.</p>
 
+					<h4>Search inside matches with <code>&gt;&gt;</code></h4>
+					<p>In animation targets, first select elements using any scope. After <code>&gt;&gt;</code>, enter the CSS selector to find inside each match. The first example animates spans and headings inside the other cards, leaving the hovered card alone.</p>
+					<pre>siblings | .product-type-card &gt;&gt; span, h3
+parent | .gallery &gt;&gt; :scope &gt; .caption
+closest | .section &gt;&gt; .card &gt;&gt; h3 | exclude: .muted</pre>
+					<p>Exclusions apply to the final matches. Use ordinary CSS for trigger and reverse selectors.</p>
+
 					<h4>Flexible selector arrays and exclusions</h4>
 					<p>Add as many target lines as needed. Duplicate elements are automatically removed. Add a third section to exclude matching elements from a line:</p>
 					<pre>siblings | .menu-item | exclude: .is-active
@@ -637,6 +644,7 @@ For set, place immediate values in toVars and omit duration.
 Position may be a JSON number or a GSAP position string such as ">", "&lt;", "+=0.2", "-=0.2", "&lt;0.1", or a label.
 
 Allowed target scopes: document, trigger, eventTarget, children, directChildren, parent, closest, siblings.
+Use &gt;&gt; inside an animation target selector to search descendants of each match. Example: {"scope":"siblings","selector":".product-type-card &gt;&gt; span, h3"}. Exclusions apply to final matches. Do not use this in trigger or reverse selectors.
 Use selector "&amp;" with trigger or eventTarget to animate that scope element itself.
 Multiple target objects form one flexible GSAP target array.
 An optional exclude property removes matching elements from that target definition.

@@ -42,10 +42,42 @@
     return expanded;
   }
 
+  // Split before expanding attributes so data values never become operators.
+  function targetPath(selector) {
+    const parts = [];
+    let start = 0, quote = '';
+    for (let i = 0; i < selector.length; i++) {
+      const char = selector[i];
+      if (char === '\\') { i++; continue; }
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '>' && selector[i + 1] === '>') {
+        parts.push(selector.slice(start, i).trim());
+        start = i + 2;
+        i++;
+      }
+    }
+    parts.push(selector.slice(start).trim());
+    return parts;
+  }
+
   function resolveDefinition(definition, context) {
+    try { return resolvePath(definition, context); }
+    catch (error) {
+      if (error.name !== 'SyntaxError') throw error;
+      console.warn('[TV GSAP] Invalid target:', definition, error);
+      return [];
+    }
+  }
+
+  function resolvePath(definition, context) {
     if (typeof definition === 'string') definition = {scope: 'document', selector: definition};
     const scope = scopes.has(definition.scope) ? definition.scope : 'document';
-    const selector = expandSelector(definition.selector || '*', context);
+    const path = targetPath(definition.selector || '*');
+    if (path.some(part => !part)) return [];
+    const selector = expandSelector(path.shift(), context);
     const trigger = context.trigger;
     let targets = [];
 
@@ -70,6 +102,10 @@
       default: targets = safeQuery(document, selector, definition.all !== false); break;
     }
 
+    for (const part of path) {
+      const inner = expandSelector(part, context);
+      targets = unique(targets.flatMap(root => safeQuery(root, inner)));
+    }
     if (definition.exclude) {
       const exclude = expandSelector(definition.exclude, context);
       targets = targets.filter((item) => !item.matches(exclude));

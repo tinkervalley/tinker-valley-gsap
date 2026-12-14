@@ -6,7 +6,7 @@ Tags matching `gsap-v{version}` automatically create a GitHub release containing
 
 The WordPress Plugins screen includes **Enable automatic updates**, **Disable automatic updates**, and **Check for updates** actions. Each plugin stores its own automatic-update preference. The public repository requires no token or additional configuration.
 
-Current version: 0.8.11
+Current version: 0.8.12
 
 ## Flip
 
@@ -53,6 +53,8 @@ children | .card__icon
 closest | .card
 document | .site-decoration
 siblings | .card | exclude: .is-disabled
+siblings | .product-type-card >> span, h3
+closest | .section >> .card >> h3 | exclude: .muted
 ```
 
 Available scopes:
@@ -65,6 +67,8 @@ Available scopes:
 - `parent`: the trigger's parent when it matches
 - `closest`: closest matching ancestor, including the trigger
 - `siblings`: matching siblings other than the trigger
+
+Use `>>` in any animation target to search inside each match. Both `span` and `h3` in the example are limited to the matched sibling cards. Chain searches if needed. Exclusions apply to final matches. Trigger and reverse selectors still use plain CSS.
 
 When **Handle triggers separately** is enabled, every matching trigger receives its own timeline and local selector context.
 
