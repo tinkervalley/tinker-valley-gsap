@@ -1,0 +1,417 @@
+(() => {
+  'use strict';
+  if (window !== window.top || document.querySelector('tv-gsap-visual')) return;
+  const host = document.createElement('tv-gsap-visual');
+  const root = host.attachShadow({mode:'open'});
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = TVGV.css;
+  root.append(css);
+  const app = document.createElement('div');
+  root.append(app);
+  document.body.append(host);
+  const $ = selector => app.querySelector(selector);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const screens = ['all','desktop','aboveMobile','tablet','tabletDown','mobileLandscape','mobileDown','mobilePortrait'];
+  const methods = ['to','from','fromTo','set','flip'];
+  const defaults = () => ({
+    enabled:true, respectReducedMotion:true, condition:'all', preventFouc:false, foucSelector:'',
+    trigger:{type:'load',selector:'',separate:false,reverseOnLeave:true,hoverFallback:'none'},
+    timeline:{delay:0,repeat:0,repeatDelay:0,yoyo:false},
+    scrollTrigger:{start:'top 80%',end:'bottom 20%',toggleActions:'play none none reverse',scrub:false}, steps:[]
+  });
+  const id = () => 'gv-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  let library, item, selected = -1, dirty = false, busy = false, filter = '', zoom = 150;
+  let seconds = 0, raf, preview, highlights = [], duration = 0, picking, drag;
+  const step = () => item?.config.steps[selected];
+  function canvas() {
+    for (const frame of document.querySelectorAll('iframe')) {
+      try { if (frame.contentWindow?.TVGSAPPreview) return frame; } catch (_) {}
+    }
+  }
+  const button = (action,label,style='') => `<button type="button" data-act="${action}" class="${style}">${label}</button>`;
+  function message(text) { if ($('output')) $('output').textContent = text; }
+  function mark() { dirty = true; if ($('[data-act=save]')) $('[data-act=save]').textContent = 'Save •'; }
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  async function request(save = false) {
+    const body = new URLSearchParams({action:'tvgv_workspace',nonce:TVGV.nonce});
+    if (save) body.set('payload',JSON.stringify(library));
+    const response = await fetch(TVGV.ajax,{method:'POST',body});
+    const data = await response.json();
+    if (!data.success) throw Error(data.data || 'Workspace request failed');
+    return data.data;
+  }
+  function clearHighlights() { highlights.forEach(el => el.remove()); highlights = []; }
+  function stop() {
+    cancelAnimationFrame(raf);
+    raf = null;
+    if ($('[data-act=play]')) $('[data-act=play]').textContent = '▶ Play';
+  }
+  function reset() {
+    stop();
+    clearHighlights();
+    picking?.();
+    try { preview?.reset(); } catch (_) {}
+    preview = null;
+    seconds = 0;
+    clock();
+  }
+  function inspect() {
+    clearHighlights();
+    const frame = canvas();
+    if (!frame) return message('Waiting for Bricks canvas. Reload the builder if needed.');
+    try {
+      const nodes = frame.contentWindow.TVGSAPPreview.inspect(item.config,selected,step() ? '' : 'trigger.selector');
+      message(nodes.length + (nodes.length === 1 ? ' match' : ' matches') + ' on canvas');
+      nodes.forEach(node => {
+        const box = node.getBoundingClientRect();
+        const el = frame.contentDocument.createElement('div');
+        el.style.cssText = `position:fixed;pointer-events:none;z-index:2147483647;outline:2px solid #aaff68;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+        frame.contentDocument.body.append(el);
+        highlights.push(el);
+      });
+      const current = highlights;
+      setTimeout(() => { if (highlights === current) clearHighlights(); },1800);
+    } catch (e) { message(e.message); }
+  }
+  function pick() {
+    reset();
+    const doc = canvas()?.contentDocument;
+    if (!doc) return message('Canvas not ready.');
+    const choose = e => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const node = e.target;
+      const cls = [...node.classList].find(c => c.startsWith('gsap-')) || [...node.classList].find(c => !c.startsWith('brx'));
+      const selector = cls ? '.' + CSS.escape(cls) : node.id ? '#' + CSS.escape(node.id) : '';
+      picking();
+      if (!selector) return message('Add a class or ID to this element first.');
+      if (step()) step().targets = [{scope:'document',selector}];
+      else item.config.trigger.selector = selector;
+      mark(); render(); inspect();
+    };
+    picking = () => { doc.removeEventListener('click',choose,true); picking = null; };
+    doc.addEventListener('click',choose,true);
+    message('Click an element to replace the selector.');
+  }
+  function field(path,label,options,extra='') {
+    const value = path.split('.').reduce((o,k)=>o?.[k],model());
+    const attr = `data-path="${path}" ${extra}`;
+    if (options === 'check') return `<label class="check"><input type="checkbox" ${attr} ${value?'checked':''}>${label}</label>`;
+    const input = Array.isArray(options) ? `<select ${attr}>${options.map(v=>`<option ${value===v?'selected':''}>${v}</option>`).join('')}</select>`
+      : `<input type="${options || 'text'}" step="any" ${attr} value="${esc(value)}">`;
+    return `<label>${label}${input}</label>`;
+  }
+  const model = () => ({item,c:item.config,t:item.config.trigger,s:step(),a:item.config.timeline,r:item.config.scrollTrigger});
+  const check = (path,label) => field(path,label,'check');
+  const num = (path,label) => field(path,label,'number');
+  function settings() {
+    const t = item.config.trigger;
+    const click = t.type === 'click' || (t.type === 'hover' && t.hoverFallback && t.hoverFallback !== 'none');
+    return field('item.title','Timeline name') +
+      '<div class="pair">'+field('item.status','On save',['draft','publish'])+field('c.condition','Screen',screens)+'</div>'+
+      check('c.enabled','Enabled') + '<h3>Trigger</h3>' +
+      field('t.type','Event',['load','hover','click','scroll','dblclick','focus','custom','manual']) +
+      field('t.selector','Trigger selector') + button('pick','⌖ Pick from canvas') +
+      check('t.separate','Handle triggers separately') +
+      (['hover','click','focus'].includes(t.type) ? check('t.reverseOnLeave','Reverse on leave') : '') +
+      (t.type==='hover' ? field('t.hoverFallback','Switch hover to click',['none','mobileDown','tabletDown','touch']) : '') +
+      (click ? field('t.reverseSelector','Reverse selector')+check('t.clickToggleReverse','Second click reverses')+check('t.clickRestart','Restart on click')+check('t.clickOutsideReverse','Outside click reverses')+check('t.continueLink','Play before following link') : '') +
+      (t.type==='custom' ? field('t.eventName','Event name') : '') +
+      (t.type==='scroll' ? '<h3>ScrollTrigger</h3>'+field('r.triggerSelector','Child trigger')+field('r.start','Start')+field('r.end','End')+field('r.scrub','Scrub · false, true or seconds')+field('r.toggleActions','Toggle actions')+check('r.pin','Pin')+check('r.markers','Markers') : '') +
+      '<h3>Playback</h3><div class="pair">'+num('a.delay','Delay')+num('a.repeat','Repeat')+'</div>'+num('a.repeatDelay','Repeat delay')+check('a.yoyo','Yoyo')+
+      check('c.respectReducedMotion','Respect reduced motion')+check('c.preventFouc','Prevent flash')+field('c.foucSelector','Flash guard selector');
+  }
+  const timing = ['duration','ease','delay','easeReverse'];
+  const scalar = raw => {
+    const v = raw.trim();
+    try { return JSON.parse(v); } catch (_) { return v; }
+  };
+  function vars(key,title) {
+    const lines = Object.entries(step()[key] || {}).filter(([k])=>key==='fromVars'|| !timing.includes(k))
+      .map(([k,v]) => k+': '+(typeof v==='string' ? v : JSON.stringify(v)));
+    return `<label>${title}<textarea rows="4" data-vars="${key}">${esc(lines.join('\n'))}</textarea></label>`;
+  }
+  function inspector() {
+    const s = step();
+    const targets = s.targets.map(t=>typeof t==='string'?t:(t.scope||'document')+' | '+(t.selector||'')+(t.exclude?' | exclude: '+t.exclude:''));
+    return field('s.name','Animation name')+'<div class="pair">'+field('s.method','Method',methods)+field('s.condition','Screen',screens)+'</div>'+
+      `<label>Targets · scope | selector<textarea rows="3" data-targets>${esc(targets.join('\n'))}</textarea></label>`+
+      button('pick','⌖ Pick from canvas')+button('inspect','Highlight')+
+      '<h3>Timing</h3><div class="pair">'+field('s.position','Position')+(s.method==='set'?'':num('s.toVars.duration','Duration'))+num('s.toVars.delay','Delay')+'</div>'+
+      (s.method==='set'?'':field('s.toVars.ease','Ease',null,'list="eases"')+field('s.toVars.easeReverse','Reverse ease',null,'list="eases"'))+
+      '<datalist id="eases">'+['none',...['power1','power2','power3','power4','expo','sine','back','elastic','circ','bounce'].flatMap(v=>['in','out','inOut'].map(m=>v+'.'+m))].map(v=>'<option>'+v+'</option>').join('')+'</datalist>'+
+      '<h3>Properties</h3>'+(s.method==='fromTo'?vars('fromVars','From properties'):'')+vars('toVars',s.method==='from'?'From properties':'To properties')+
+      '<div class="pair"><input placeholder="Property" list="props" id="key"><input placeholder="Value" id="val"></div>'+
+      '<datalist id="props">'+ 'x y xPercent yPercent scale rotation transformOrigin autoAlpha opacity color backgroundColor borderRadius filter clipPath width height gridColumn gridRow stagger display'.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</datalist>'+
+      button('prop','+ Set property')+
+      (s.method==='flip'?'': '<h3>SplitText</h3>'+check('s.splitText.enabled','Split text')+field('s.splitText.type','Types')+field('s.splitText.target','Animate',['chars','words','lines'])+field('s.splitText.mask','Mask',['','chars','words','lines'])+check('s.splitText.autoSplit','Auto split'))+
+      '<hr>'+button('copy','Duplicate')+button('remove','Remove','danger');
+  }
+  function normalize(entry) {
+    const c = entry.config;
+    if (!c || !Array.isArray(c.steps)) throw Error('Expected an Animator timeline with steps.');
+    const base = defaults();
+    entry.config = {...base,...c};
+    for (const k of ['trigger','timeline','scrollTrigger']) entry.config[k] = {...base[k],...c[k]};
+    for (const s of c.steps) {
+      s.method ||= 'to';
+      if (!methods.includes(s.method)) throw Error('Unsupported animation: '+s.method);
+      s.targets = Array.isArray(s.targets) ? s.targets : [s.targets || {scope:'trigger',selector:'&'}];
+      s.toVars = {...s.toVars}; s.fromVars = {...s.fromVars};
+      s.splitText = {enabled:false,type:'words,chars',target:'chars',mask:'',...s.splitText};
+      s.condition ||= 'all';
+      s.position ??= '>';
+    }
+    return entry;
+  }
+  function list() {
+    const rows = library.items.filter(i=>i.title.toLowerCase().includes(filter.toLowerCase()));
+    $('.rows').innerHTML = rows.map(i=>`<button class="row" data-id="${esc(i.id)}"><i class="${i.status==='publish' && i.config.enabled?'live':''}"></i><span>${esc(i.title || 'Untitled')}<small>${esc(i.config.trigger?.type || 'load')} · ${i.config.steps.length} animations · ${esc(i.status)}</small></span>›</button>`).join('') || '<p>No matching timelines.</p>';
+  }
+  function render() {
+    const scroll = $('.fields')?.scrollTop || 0;
+    const back = step() ? 'Timeline' : 'Library';
+    app.innerHTML = `<aside><header><strong><b>◩</b> GSAP Visual</strong>${button('close','×')}</header>
+      <nav>${item ? button('back','‹ '+back) : button('new','+ Timeline')}${button('save',dirty?'Save •':'Save','accent')}</nav>
+      <section class="fields">${item ? (step()?inspector():settings()) :
+        '<h3>Site timelines</h3><input id="filter" placeholder="Search timelines" value="'+esc(filter)+'"><div class="rows"></div>'}</section>
+      <output role="status"></output><footer>${item?button('export','Export')+button('duplicate','Copy')+button('delete','Delete','danger'):button('import','Import JSON')+button('export','Export all')}<input hidden type="file" accept=".json" multiple></footer></aside>
+      ${item?`<main><nav>${button('play','▶ Play','accent')}${button('reset','Reset')}<code>0.00 s</code><strong data-title>${esc(item.title)}</strong>${button('minus','−')}${button('plus','+')}${button('add','+ Animation')}${button('fold','⌄')}</nav><section class="tracks"></section></main>`:''}`;
+    $('.fields').scrollTop = scroll;
+    if (item) tracks(); else list();
+  }
+  // Resolve labels, overlaps and relative offsets on a detached GSAP clock.
+  function tracks() {
+    const track = $('.tracks');
+    if (!track) return;
+    const x = track.scrollLeft, y = track.scrollTop;
+    const tl = gsap.timeline({paused:true});
+    const offset = Number(item.config.timeline.delay) || 0;
+    let previous;
+    const rows = item.config.steps.map((s,i)=>{
+      const v = s.toVars;
+      const length = s.method==='set'?0:Math.max(0,Number(v.duration ?? item.config.timeline.defaults?.duration ?? (s.method==='flip'?0.6:0.5))||0);
+      const joined = s.method==='flip' && previous?.flip && (s.position==='<' || (s.position!=='' && Number(s.position)===Number(previous.position)));
+      if (!joined) {
+        tl.to({n:0},{n:1,duration:length,delay:Number(v.delay)||0},s.position===''?'>':s.position);
+        const tween = tl.recent();
+        previous = {start:offset+tween.startTime(),length,flip:s.method==='flip',position:s.position};
+      }
+      const {start,length:len} = previous;
+      return `<div class="lane ${i===selected?'selected':''}"><button data-index="${i}">${esc(s.name || 'Animation '+(i+1))}</button>
+        <div class="bar ${s.method}" data-index="${i}" data-start="${start}" data-length="${len}" style="left:${180+zoom*start}px;width:${Math.max(9,len*zoom)}px">${s.method} ${len.toFixed(2)}${s.method!=='set'&&!joined?'<em></em>':''}</div></div>`;
+    }).join('');
+    duration = Math.max(offset+tl.duration(),preview?.duration()||0); tl.kill();
+    const width = Math.max(2,duration+0.5);
+    const spacing = Math.max(0.25,Math.ceil(width/250),Math.ceil(50/zoom*4)/4);
+    const ticks = Array.from({length:Math.ceil(width/spacing)},(_,i)=>`<span style="left:${i*spacing*zoom}px">${i*spacing}s</span>`).join('');
+    track.innerHTML = `<div class="sheet" style="width:${180+width*zoom}px;--tick:${zoom*spacing}px"><div class="ruler">${ticks}</div>${rows || '<p>Add an animation to start.</p>'}<div class="needle"></div></div>`;
+    track.scrollLeft=x; track.scrollTop=y;
+    clock();
+  }
+  function clock() {
+    if (!$('.needle')) return;
+    $('code').textContent = seconds.toFixed(2)+' s';
+    $('.needle').style.left = (180+seconds*zoom)+'px';
+  }
+  function prepare() {
+    const api = canvas()?.contentWindow.TVGSAPPreview;
+    if (!api) throw Error('Canvas not ready. Check the Bricks iframe.');
+    clearHighlights();
+    if (!preview || preview!==api) {
+      preview = api;
+      message(api.play(item.config));
+      if (api.duration()>duration) tracks();
+    }
+    return api;
+  }
+  function seek(time) {
+    const api=prepare();
+    seconds=Math.min(duration,Math.max(0,time));
+    api.seek(seconds);
+    clock();
+  }
+  function play() {
+    if (raf) return stop();
+    if (seconds>=duration) seconds=0;
+    const start = performance.now()-seconds*1000;
+    $('[data-act=play]').textContent='Ⅱ Pause';
+    function tick(now) {
+      try {
+        seek((now-start)/1000);
+        if (seconds<duration) raf=requestAnimationFrame(tick); else stop();
+      } catch (e) { stop(); message(e.message); }
+    }
+    tick(performance.now());
+  }
+  function changeView(next,index=-1) {
+    reset(); item=next; selected=index; render(); $('.fields').scrollTop=0;
+  }
+  function launch() {
+    app.innerHTML=button('open','◩  GSAP Visual','launch');
+  }
+  function download() {
+    const obj = item ? {...item.config,name:item.title} : {format:'tinker-valley-gsap',timelines:library.items};
+    const link=document.createElement('a');
+    link.download='gsap-visual-'+(item?'timeline':'library')+'.json';
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));
+    link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+  async function action(key) {
+    const steps=item?.config.steps;
+    switch(key) {
+      case 'open':
+        busy=true;
+        try { library=await request(); library.items.forEach(normalize); changeView(null); }
+        finally { busy=false; }
+        return;
+      case 'close':
+        if (dirty && !confirm('Discard unsaved GSAP Visual changes?')) return;
+        dirty=false; reset(); item=null; selected=-1; launch(); return;
+      case 'save': {
+        if (library.items.some(i=>!i.title.trim())) throw Error('Name each timeline before saving.');
+        reset(); busy=true; app.inert=true;
+        try {
+          const result=await request(true);
+          library.revision=result.revision;
+          dirty=false; render(); message('Library saved.');
+        } finally { app.inert=false;busy=false; }
+        return;
+      }
+      case 'back': changeView(step()?item:null); return;
+      case 'import': $('input[type=file]').click();return;
+      case 'export': download();return;
+      case 'new':
+      case 'duplicate': {
+        const entry=key==='new'?{title:'New timeline',config:defaults()}:clone(item);
+        if(key==='duplicate') entry.title+=' copy';
+        entry.id=id(); entry.status='draft';library.items.unshift(entry);
+        mark(); changeView(entry);return;
+      }
+      case 'delete':
+        if(confirm('Remove this timeline from the library on save?')) {
+          library.items=library.items.filter(i=>i!==item);mark();changeView(null);
+        }
+        return;
+      case 'add':
+        steps.push({name:'',method:'to',position:'>',condition:'all',targets:[{scope:'trigger',selector:'&'}],
+          fromVars:{},toVars:{duration:0.8,ease:'expo.out'},splitText:{enabled:false,type:'words,chars',target:'chars',mask:''}});
+        mark();changeView(item,steps.length-1);return;
+      case 'copy':
+        steps.splice(selected+1,0,clone(step()));mark();changeView(item,selected+1);return;
+      case 'remove':
+        steps.splice(selected,1);mark();changeView(item);return;
+      case 'prop': {
+        const k=$('#key').value.trim();
+        if(!/^(?:--[\w-]+|[a-zA-Z][\w-]*)$/.test(k) || k==='constructor' || !$('#val').value.trim()) throw Error('Enter a property and value.');
+        reset();step().toVars[k]=scalar($('#val').value);mark();render();return;
+      }
+      case 'pick':pick();return;
+      case 'inspect':inspect();return;
+      case 'play':play();return;
+      case 'reset':reset();message('Canvas restored.');return;
+      case 'fold':$('main').classList.toggle('fold');return;
+      case 'minus':case 'plus':zoom=Math.min(800,Math.max(25,zoom*(key==='plus'?1.25:0.8)));tracks();return;
+    }
+  }
+  app.addEventListener('click',e=>{
+    if(busy)return;
+    const el=e.target.closest('button');
+    if(!el)return;
+    if(el.dataset.id) return changeView(library.items.find(i=>i.id===el.dataset.id));
+    if(el.dataset.index!==undefined)return changeView(item,Number(el.dataset.index));
+    action(el.dataset.act).catch(error=>{ if($('output'))message(error.message);else alert('GSAP Visual: '+error.message); });
+  });
+  app.addEventListener('change',async e=>{
+    const input=e.target;
+    if(input.type!=='file')return;
+    try {
+      const entries=[];
+      for(const file of input.files) {
+        const data=JSON.parse(await file.text());
+        for(const row of data.timelines || [data]) {
+          const config=row.config || row;
+          const title=row.title || config.name || file.name.replace(/\.json$/i,'');
+          if(typeof title!=='string')throw Error('Invalid timeline title.');
+          delete config.id;delete config.name;
+          entries.push(normalize({title,config,folders:row.folders||[],id:id(),status:'draft'}));
+        }
+      }
+      if(!entries.length)throw Error('No timelines in file.');
+      library.items.unshift(...entries);filter='';mark();render();message(entries.length+' imported as drafts. Save to keep.');
+    }catch(error){message(error.message);}
+    input.value='';
+  });
+  app.addEventListener('input',e=>{
+    const el=e.target;
+    if(el.id==='filter'){filter=el.value;list();return;}
+    const path=el.dataset.path;
+    if(!path && !el.hasAttribute('data-targets') && !el.dataset.vars)return;
+    reset();
+    if(path) {
+      const keys=path.split('.');
+      const key=keys.pop();
+      const obj=keys.reduce((o,k)=>o[k],model());
+      if(el.type==='number' && !el.value)delete obj[key];
+      else obj[key]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):path==='r.scrub'?scalar(el.value):el.value;
+      if(path==='item.title')$('[data-title]').textContent=item.title;
+      if(path==='t.clickRestart' && el.checked)obj.clickToggleReverse=false;
+      if(path==='t.clickToggleReverse' && el.checked)obj.clickRestart=false;
+    } else if(el.dataset.vars) {
+      const k=el.dataset.vars;
+      const values=k==='toVars'?Object.fromEntries(Object.entries(step()[k]).filter(([key])=>timing.includes(key))):{};
+      for(const line of el.value.split('\n')) {
+        const sep=line.indexOf(':');
+        const key=line.slice(0,sep).trim();
+        if(sep>0 && key!=='__proto__' && key!=='constructor')values[key]=scalar(line.slice(sep+1));
+      }
+      step()[k]=values;
+    } else {
+      step().targets=el.value.split('\n').filter(v=>v.trim()).map(line=>{
+        const [first,second,exclude]=line.split('|').map(s=>s.trim());
+        return {scope:second===undefined?'document':first,selector:second??first,exclude:exclude?.replace(/^exclude:\s*/,'')||''};
+      });
+    }
+    mark();
+    if(['t.type','t.hoverFallback','s.method','t.clickRestart','t.clickToggleReverse'].includes(path))render();
+    else tracks();
+    if(path==='t.selector'||el.hasAttribute('data-targets'))inspect();
+  });
+  app.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')reset();});
+  app.addEventListener('pointerdown',e=>{
+    const bar=e.target.closest('.bar');
+    const ruler=e.target.closest('.ruler');
+    if(!bar&&!ruler)return;
+    e.preventDefault();stop();
+    if(ruler) {
+      drag={ruler};
+      move(e);
+    } else {
+      const index=Number(bar.dataset.index);
+      drag={index,x:e.clientX,resize:e.target.tagName==='EM',start:Number(bar.dataset.start),length:Number(bar.dataset.length)};
+      changeView(item,index);
+    }
+    app.setPointerCapture(e.pointerId);
+  });
+  function move(e) {
+    if(!drag)return;
+    if(drag.ruler) {
+      try {seek((e.clientX-drag.ruler.getBoundingClientRect().left)/zoom);}catch(error){message(error.message);}
+      return;
+    }
+    const d=(e.clientX-drag.x)/zoom;
+    if(Math.abs(e.clientX-drag.x)<3&&!drag.moved)return;
+    drag.moved=true;
+    const s=item.config.steps[drag.index];
+    const snap=value=>Math.max(0,Math.round(value*100)/100);
+    if(drag.resize)s.toVars.duration=snap(drag.length+d);
+    else s.position=snap(drag.start+d-(Number(s.toVars.delay)||0)-(Number(item.config.timeline.delay)||0));
+    mark();tracks();
+    const field=$(drag.resize?'[data-path="s.toVars.duration"]':'[data-path="s.position"]');
+    if(field)field.value=drag.resize?s.toVars.duration:s.position;
+  }
+  app.addEventListener('pointermove',move);
+  app.addEventListener('lostpointercapture',()=>{drag=null;});
+  launch();
+})();
