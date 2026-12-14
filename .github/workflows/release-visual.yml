@@ -1,0 +1,37 @@
+name: Release GSAP Visual
+
+on:
+  push:
+    tags: ['visual-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate version and updater
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#visual-v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          plugin=plugins/gsap-visual/gsap-visual.php
+          grep -Fx " * Version: $version" "$plugin"
+          grep -Fx "const VERSION = '$version';" "$plugin"
+          php -l "$plugin"
+          php -l plugins/gsap-visual/includes/updates.php
+          php tests/visual-updater.php
+      - name: Package GSAP Visual
+        working-directory: plugins
+        run: |
+          zip -rq ../gsap-visual.zip gsap-visual -x '*.DS_Store' '__MACOSX/*' '*.git*'
+          unzip -tq ../gsap-visual.zip
+      - name: Publish WordPress ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" gsap-visual.zip --verify-tag --latest=false \
+            --title "GSAP Visual ${GITHUB_REF_NAME#visual-v}" \
+            --notes "Standalone GSAP Visual for Bricks. Install gsap-visual.zip in WordPress. For versions before 0.1.4, upload this ZIP once to enable GitHub updates."

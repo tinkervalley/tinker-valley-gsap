@@ -1,4 +1,4 @@
-# GSAP Visual 0.1.3 — staging preview
+# GSAP Visual 0.1.4 — staging preview
 
 A standalone Bricks workspace by Tinker Valley. No GSAP Animator dependency or custom post type. Requires PHP 7.4+, Bricks and an administrator with manage_options and unfiltered_html. Only import trusted animation files.
 
@@ -12,4 +12,10 @@ A standalone Bricks workspace by Tinker Valley. No GSAP Animator dependency or c
 
 Separate hover previews animate the first matching trigger to simulate a single pointer. Only enable SplitText on text animations: enabling it on a layout animation applies the layout properties to generated text fragments instead of the original card.
 
-This version does not include automatic updates, a standalone WordPress editor, or native Bricks undo history. Test with your installed Bricks version before production use.
+## Updates
+
+Install 0.1.4 manually over older versions. With Visual active, open Plugins, click Check for updates and use WordPress's Enable auto-updates control if desired. No GitHub token is required. Visual only reads stable visual-vX.Y.Z releases containing gsap-visual.zip, independently of Animator and Page Transitions.
+
+To release, update the plugin header and VERSION constant, then push a matching visual-vX.Y.Z tag from the gsap-visual branch. The release workflow packages this plugin only.
+
+This version does not include a standalone WordPress editor or native Bricks undo history. Test with your installed Bricks version before production use.
